@@ -1,4 +1,4 @@
-AidePlanning 16
+AidePlanning 17
 
 METTRE À JOUR EN GARDANT SES DONNÉES
 
@@ -7,13 +7,14 @@ METTRE À JOUR EN GARDANT SES DONNÉES
    enregistrez-la dans un emplacement privé et vérifiez qu’elle s’y trouve.
 2. Décompressez l’archive. Placez tous les fichiers dans le dossier publié
    du dépôt existant, au même emplacement que l’ancien index.html.
-   Incluez data.js et workflows.js. Validez dans la branche déjà publiée.
+   Incluez data.js, workflows.js et fieldwork.js. Validez dans la branche
+   déjà publiée.
 3. Ouvrez l’application à son adresse habituelle avec Internet. Fermez-la
    complètement et rouvrez-la pour actualiser le cache hors ligne.
-   Plus → À propos doit afficher AidePlanning 16.
+   Plus → À propos doit afficher AidePlanning 17.
 4. Vérifiez quelques fiches, horaires et notes ainsi que le total d’un mois
-   passé. Sur le même appareil et dans la même installation, les données
-   locales existantes sont reprises à l’ouverture.
+   passé dans Heures. Sur le même appareil et dans la même installation,
+   les données locales existantes sont reprises à l’ouverture.
 
 Sur un autre téléphone, ou si le planning est vide, ouvrez Plus → Données
 et sauvegarde → Importer une sauvegarde JSON. Vérifiez le contenu affiché
@@ -30,6 +31,14 @@ une installation de test distincte de l’application du quotidien.
 
 GESTION DES VISITES
 
+- Le planning s’ouvre sur Aujourd’hui. La prochaine intervention ou celle
+  en cours apparaît en tête. Le bouton Intervention ajoute une visite à
+  la date à l’écran. Vous pouvez revenir à Aujourd’hui depuis les autres
+  vues du planning.
+- Sur une visite de la tournée, Appeler et Itinéraire apparaissent si les
+  coordonnées figurent dans la fiche. Une fois son horaire commencé,
+  Terminer ouvre une saisie courte pour confirmer le début, la fin, le trajet
+  en minutes et les kilomètres. La visite alimente ensuite les heures réalisées.
 - Planning → Semaine affiche les noms, les horaires, les couleurs et les
   statuts en entier sur téléphone. La vue Mois affiche jusqu’à trois noms
   dans chaque case. Touchez la date pour voir toutes ses visites.
@@ -38,7 +47,12 @@ GESTION DES VISITES
 - Pour une nouvelle intervention, cochez Répéter toutes les semaines et
   choisissez la date de fin. Les occurrences suivantes sont prévues.
   Les créneaux identiques déjà enregistrés pour le bénéficiaire sont
-  ignorés. Chaque occurrence peut être modifiée indépendamment.
+  ignorés. Pour une série créée dans la V17, ouvrez une occurrence à venir
+  et choisissez Cette visite ou Cette visite et les suivantes. Le second
+  choix peut modifier le bénéficiaire, les dates et les horaires de la
+  série, tout en préservant les anciennes visites, les notes et les trajets
+  saisis. Une occurrence déplacée seule devient indépendante. Les visites
+  répétées dans une ancienne version se modifient une à une.
 - Les alertes signalent les chevauchements entre interventions prévues ou
   réalisées, y compris lorsque la première se termine après minuit.
   Ouvrez le détail de la journée pour voir les visites concernées.
@@ -55,13 +69,13 @@ HEURES RÉALISÉES ET RELEVÉ MENSUEL
   propose Réalisée. Une visite à venir est proposée comme Prévue. Vous
   pouvez modifier le statut proposé avant d’enregistrer.
 - Pour retrouver des heures déjà saisies, choisissez leur mois dans
-  Statistiques. Ouvrez Visites passées à confirmer → Vérifier les visites.
+  Heures. Ouvrez Visites passées à confirmer → Vérifier les visites.
   Cochez uniquement les visites effectuées, puis choisissez Marquer comme
   réalisées. Les horaires, trajets, kilomètres et notes sont conservés.
 - À la mise à jour ou à l’import d’un ancien fichier, une visite dont
   l’heure de fin est passée est classée Réalisée par défaut. Les autres
   passent en Prévue. Vous pouvez corriger ces statuts visite par visite.
-- Dans Statistiques, choisissez le mois puis ouvrez Relevé mensuel. Vous
+- Dans Heures, choisissez le mois puis ouvrez Relevé mensuel. Vous
   pouvez masquer les noms. Le relevé inclut les horaires, les totaux
   réalisés et les distances renseignées pour ces interventions. Un tiret
   indique qu’aucune distance n’a été saisie. Les notes, adresses et
@@ -81,6 +95,6 @@ RÉCUPÉRATION ET SAUVEGARDE
 - Archiver un bénéficiaire le retire des choix des nouvelles visites et
   conserve sa fiche et ses interventions. Pour le réactiver, ouvrez
   Bénéficiaires → Archivés → Modifier → Réactiver.
-- Le planning propose un rappel après 30 jours sans export JSON connu.
+- Un point sur Plus signale le rappel après 30 jours sans export JSON connu.
   Plus tard décale le rappel de sept jours. Après l’export, gardez le
   fichier dans un emplacement privé accessible en cas de panne du téléphone.

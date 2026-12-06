@@ -3,13 +3,12 @@ const KEY="aideplanning_v2";
 const PALETTE_KEY="aideplanning_palette";
 const MODE_KEY="aideplanning_mode";
 const RECENT_KEY="aideplanning_recent_people";
-const VIEW_KEY="aideplanning_planning_view";
 const RECOVERY_KEY="aideplanning_before_restore";
 let db=loadDatabase();
 let storedDatabaseText=localStorage.getItem(KEY);
 let currentMonth=new Date(),selectedDate=new Date(),editingVisitId=null,editingPersonId=null;
-const savedView=localStorage.getItem(VIEW_KEY);
-let planningView=["week","month"].includes(savedView)?savedView:matchMedia("(max-width: 700px)").matches?"week":"month";
+let planningView="day";
+let activePage="planningPage";
 const savedRecent=readJson(RECENT_KEY,[]);
 let recentPeople=Array.isArray(savedRecent)?savedRecent:[];
 
@@ -94,13 +93,24 @@ function weekTitle(start,end){
 }
 
 function renderPlanning(){
-  const weekly=planningView==="week";
+  const weekly=planningView==="week",daily=planningView==="day";
+  $("planningPage").dataset.view=planningView;
   $("planningLayout").dataset.view=planningView;
   $("weekCalendar").hidden=!weekly;
-  $("monthCalendar").hidden=weekly;
+  $("monthCalendar").hidden=planningView!=="month";
+  $("dayPanel").hidden=!daily;
   document.querySelectorAll("[data-planning-view]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.planningView===planningView)));
-  $("prevPeriod").setAttribute("aria-label",weekly?"Semaine précédente":"Mois précédent");
-  $("nextPeriod").setAttribute("aria-label",weekly?"Semaine suivante":"Mois suivant");
+  $("prevPeriod").setAttribute("aria-label",daily?"Jour précédent":weekly?"Semaine précédente":"Mois précédent");
+  $("nextPeriod").setAttribute("aria-label",daily?"Jour suivant":weekly?"Semaine suivante":"Mois suivant");
+
+  const today=dateKey(selectedDate)===dateKey(new Date());
+  $("planningPage").dataset.today=String(daily&&today);
+  $("planningDateCaption").hidden=!daily||!today;
+  $("planningDateCaption").textContent=fullDay(selectedDate);
+  if(daily){
+    $("periodTitle").textContent=today?"Aujourd’hui":fullDay(selectedDate);
+    return;
+  }
 
   const start=mondayOf(selectedDate);
   const days=Array.from({length:7},(_,i)=>addDays(start,i));
@@ -164,6 +174,7 @@ function renderWeek(days){
 }
 
 function markSelectedDay(){
+  if(planningView==="day")return;
   const key=dateKey(selectedDate),calendar=planningView==="week"?$("weekCalendar"):$("calendar");
   calendar.querySelectorAll("[data-day-select]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.daySelect===key)));
   calendar.querySelectorAll("[data-agenda-day]").forEach(card=>card.classList.toggle("selected",card.dataset.agendaDay===key));
@@ -176,19 +187,22 @@ function selectPlanningDay(event){
   if(!key)return;
   selectedDate=new Date(key+"T12:00:00");
   currentMonth=new Date(selectedDate);
-  markSelectedDay();
-  renderDay();
   if(button.dataset.visitDate){
+    markSelectedDay();
+    renderDay();
     openVisit(button.dataset.visitId);
     return;
   }
-  const heading=$("selectedDateTitle");
-  heading.focus({preventScroll:true});
-  heading.scrollIntoView({block:"nearest"});
+  planningView="day";
+  render();
+  $("periodTitle").focus();
 }
 function renderDay(){
   const key=dateKey(selectedDate),visits=orderedVisits(key),totals=visitTotals(visits);
-  $("selectedDateTitle").textContent=fullDay(selectedDate);
+  const now=new Date();
+  const toConfirm=visits.filter(visit=>visit.status==="planned"&&hasVisitEnded(key,visit,now)).length;
+  $("selectedDateTitle").textContent="Interventions";
+  $("selectedDateCount").textContent=visitCount(visits.length)+(toConfirm?` · ${toConfirm} à confirmer`:"");
   $("dayWorkTotal").textContent=`${fmt(totals.done)} réalisé`;
   $("dayPlannedTotal").textContent=`${fmt(totals.planned)} prévu`;
   $("dayTravelTotal").textContent=`Trajets réalisés ${fmt(totals.travel)}`;
@@ -196,12 +210,10 @@ function renderDay(){
   const description=({date,visit})=>`${esc(beneficiaryName(person(visit.personId)))} ${date!==key?`${visitIsoLabel(date,{day:"numeric",month:"short"})} `:""}(${visit.start}–${visit.end})`;
   $("dayWarnings").innerHTML=overlaps.length?`<details class="warning-box"><summary>${overlaps.length} chevauchement${overlaps.length>1?"s":""} à vérifier</summary><ul>${overlaps.map(([a,b])=>`<li>${description(a)} et ${description(b)}</li>`).join("")}</ul></details>`:"";
   const list=$("visitsList");list.innerHTML="";
-  if(!visits.length){list.innerHTML='<div class="empty-state">Aucune intervention pour cette journée.</div>';return}
-  visits.forEach(v=>{
-    const p=person(v.personId),b=document.createElement("button");b.className="visit-card";b.dataset.color=colorOf(p);
-    b.innerHTML=`<div><h3>${esc(beneficiaryName(p))}</h3><div class="visit-time">${v.start} – ${v.end}</div>${v.note?`<div class="visit-note">${esc(v.note)}</div>`:""}</div><div class="visit-side">${statusBadge(v)}<strong>${fmt(duration(v.start,v.end))}</strong><small>Trajet ${travelLabel(v)}</small></div>`;
-    b.onclick=()=>openVisit(v.id);list.appendChild(b);
-  });
+  if(!visits.length){list.innerHTML='<div class="empty-state panel">Aucune intervention pour cette journée.</div>';return}
+  const next=key===dateKey(now)?visits.find(visit=>visit.status==="planned"&&!hasVisitEnded(key,visit,now)):null;
+  const order=next?[next,...visits.filter(visit=>visit!==next)]:visits;
+  order.forEach(visit=>list.appendChild(dayVisitCard(visit,key,visit===next,now)));
 }
 function renderPeople(){
   const q=$("personSearch").value.trim().toLowerCase(),list=$("peopleList");list.innerHTML="";
@@ -292,21 +304,20 @@ function openPersonDetail(id){
   $("personDetailDialog").showModal();
 }
 function showPage(id){
+  const pageChanged=activePage!==id;
+  activePage=id;
   document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));
   document.querySelectorAll(".nav-button").forEach(b=>{
-    const active=b.dataset.page===id;
+    const active=b.dataset.page===(id==="recentPage"?"peoplePage":id);
     b.classList.toggle("active",active);
     if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
   });
   if(id==="statsPage")renderStats();if(id==="recentPage")renderRecent();
+  if(pageChanged)window.scrollTo({top:0,left:0,behavior:"auto"});
 }
 const paletteNames={
   rose:"Rose",lavender:"Lavande",ocean:"Océan",mint:"Menthe",
   sunset:"Coucher de soleil",peach:"Pêche",berry:"Baies",red:"Rouge",indigo:"Indigo",turquoise:"Turquoise",graphite:"Graphite",sand:"Sable"
-};
-const paletteColors={
-  rose:"#ff4f8b",lavender:"#8b5cf6",ocean:"#2388d9",mint:"#34a77b",
-  sunset:"#f97355",peach:"#f39a72",berry:"#cf3f7b",red:"#e5484d",indigo:"#4f46e5",turquoise:"#18a7a0",graphite:"#59616d",sand:"#b5895a"
 };
 function applyAppearance(palette,mode){
   const palettes=Object.keys(paletteNames);
@@ -319,7 +330,7 @@ function applyAppearance(palette,mode){
   document.querySelectorAll(".palette-choice").forEach(b=>b.classList.toggle("active",b.dataset.paletteChoice===palette));
   document.querySelectorAll(".mode-choice").forEach(b=>b.classList.toggle("active",b.dataset.modeChoice===mode));
   $("appearanceSummary").textContent=`${paletteNames[palette]} · ${mode==="dark"?"Sombre":"Clair"}`;
-  document.querySelector('meta[name="theme-color"]').setAttribute("content",mode==="dark"?"#211e27":paletteColors[palette]);
+  document.querySelector('meta[name="theme-color"]').setAttribute("content",mode==="dark"?"#15131a":"#f6f5f8");
 }
 
 $("personColor").replaceChildren(...BENEFICIARY_COLORS.map(([color,label])=>new Option(label,color)));
@@ -352,7 +363,7 @@ $("quickAddPersonBtn").onclick=()=>{
 
 function movePeriod(direction){
   if(planningView==="month")return moveMonth(direction);
-  selectedDate=addDays(selectedDate,direction*7);
+  selectedDate=addDays(selectedDate,direction*(planningView==="week"?7:1));
   currentMonth=new Date(selectedDate);
   render();
 }
@@ -367,12 +378,12 @@ $("calendar").onclick=selectPlanningDay;
 $("weekCalendar").onclick=selectPlanningDay;
 document.querySelectorAll("[data-planning-view]").forEach(button=>button.onclick=()=>{
   planningView=button.dataset.planningView;
-  localStorage.setItem(VIEW_KEY,planningView);
-  renderPlanning();
+  renderPlanning();renderDay();
 });
-$("todayBtn").onclick=()=>{currentMonth=new Date();selectedDate=new Date();showPage("planningPage");render()};
+$("todayBtn").onclick=()=>{currentMonth=new Date();selectedDate=new Date();planningView="day";showPage("planningPage");render();$("periodTitle").focus()};
 $("addVisitBtn").onclick=()=>openVisit();$("addPersonBtn").onclick=()=>openPerson();$("personSearch").oninput=renderPeople;
 document.querySelectorAll(".nav-button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+document.querySelectorAll("[data-open-page]").forEach(b=>b.onclick=()=>showPage(b.dataset.openPage));
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 document.querySelectorAll("[data-open-settings]").forEach(b=>b.onclick=()=>$(b.dataset.openSettings).showModal());
 document.querySelectorAll(".palette-choice").forEach(b=>b.onclick=()=>applyAppearance(b.dataset.paletteChoice,document.documentElement.dataset.mode));
@@ -491,7 +502,7 @@ refreshImportPreview();
 const FEEDBACK_ENDPOINT="https://script.google.com/macros/s/AKfycbzE9UqtjOEAfOv7DEW3uQ3hboZbz6fQYC9UxOqEXeJiR5iRFtAcy-7Tk5OiM9iBJtTZXA/exec";
 const FEEDBACK_QUEUE_KEY="aideplanning_feedback_queue_v12";
 const FEEDBACK_HISTORY_KEY="aideplanning_feedback_history_v12";
-const APP_VERSION="16";
+const APP_VERSION="17";
 const feedbackConfigs={
   review:{type:"❤️ Avis",title:"Donner mon avis",emoji:"♥",intro:"Merci d’utiliser AidePlanning. Votre avis aide à améliorer l’application.",rating:true},
   bug:{type:"🐞 Bug",title:"Signaler un bug",emoji:"🐞",intro:"Décrivez précisément le problème rencontré afin qu’il puisse être corrigé.",rating:false},
@@ -585,17 +596,17 @@ function updateInstallStatus(){
   const button=$("nativeInstallBtn");
 
   if(summary){
-    summary.textContent=installed ? "Application installée" : "Installation indispensable";
+    summary.textContent=installed ? "Application installée" : "Ajouter un raccourci";
   }
   if(card){
     card.classList.toggle("installed",installed);
     card.classList.toggle("recommended",!installed);
   }
   if(icon)icon.textContent=installed ? "✓" : "📲";
-  if(title)title.textContent=installed ? "Application installée" : "Installation indispensable";
+  if(title)title.textContent=installed ? "Application installée" : "Ajouter à l’écran d’accueil";
   if(text)text.textContent=installed
     ? "AidePlanning fonctionne depuis l’écran d’accueil."
-    : "Installe AidePlanning sur l’écran d’accueil pour une utilisation et un stockage local plus fiables.";
+    : "L’ajout à l’écran d’accueil permet d’ouvrir AidePlanning d’un appui.";
   if(button)button.hidden=installed || !deferredInstallPrompt;
 }
 
@@ -645,4 +656,5 @@ if(!localStorage.getItem("aideplanning_onboarding_done")&&!db.people.length&&!co
 }
 if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
 bindWorkflows();
+bindFieldwork();
 render();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#ff4f8b">
+  <meta name="theme-color" content="#f6f5f8">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <div class="app-shell">
@@ -19,11 +19,10 @@
     <div class="app-brand">
       <img src="icon.svg" width="42" height="42" alt="">
       <div>
-        <p class="brand-kicker">Aide à domicile</p>
         <h1>AidePlanning</h1>
       </div>
     </div>
-    <button id="todayBtn" class="top-action">Aujourd’hui</button>
+    <button id="todayBtn" class="top-action" type="button">Aujourd’hui</button>
   </header>
 
   <main>
@@ -35,9 +34,10 @@
               <button id="prevPeriod" class="icon-button" type="button" aria-label="Période précédente">‹</button>
               <button id="nextPeriod" class="icon-button" type="button" aria-label="Période suivante">›</button>
             </div>
-            <h2 id="periodTitle" aria-live="polite"></h2>
+            <div class="period-copy"><h2 id="periodTitle" aria-live="polite" tabindex="-1"></h2><p id="planningDateCaption" hidden></p></div>
           </div>
           <div class="planning-view-switch" role="group" aria-label="Vue du planning">
+            <button type="button" data-planning-view="day" aria-pressed="false">Jour</button>
             <button type="button" data-planning-view="week" aria-pressed="false">Semaine</button>
             <button type="button" data-planning-view="month" aria-pressed="false">Mois</button>
           </div>
@@ -49,11 +49,6 @@
         </dl>
       </section>
 
-      <aside id="backupReminder" class="backup-reminder" aria-label="Sauvegarde" hidden>
-        <p id="backupReminderText"></p>
-        <div><button type="button" id="reminderBackupBtn" class="mini-button">Sauvegarder</button><button type="button" id="snoozeBackupBtn" class="quiet-button">Plus tard</button></div>
-      </aside>
-
       <div id="planningLayout" class="planning-layout">
         <section id="monthCalendar" class="panel calendar-panel" aria-label="Calendrier du mois" hidden>
           <div class="weekdays" aria-hidden="true">
@@ -64,23 +59,23 @@
 
         <section id="weekCalendar" class="week-calendar" aria-label="Planning de la semaine" hidden></section>
 
-        <section class="panel day-panel" aria-labelledby="selectedDateTitle">
+        <section id="dayPanel" class="day-panel" aria-labelledby="selectedDateTitle">
           <div class="section-heading">
             <div>
-              <p class="section-kicker">Journée sélectionnée</p>
               <h2 id="selectedDateTitle" tabindex="-1"></h2>
-            </div>
-            <div class="day-summary">
-              <strong id="dayWorkTotal">0h00 réalisé</strong>
-              <span id="dayPlannedTotal">0h00 prévu</span>
-              <span id="dayTravelTotal">Trajets réalisés 0h00</span>
+              <p id="selectedDateCount" class="helper"></p>
             </div>
           </div>
           <div id="dayWarnings"></div>
           <div id="visitsList" class="visit-list"></div>
-          <button id="addVisitBtn" class="primary-button full">+ Ajouter une intervention</button>
+          <div class="day-summary" aria-label="Totaux de la journée">
+            <strong id="dayWorkTotal">0h00 réalisé</strong>
+            <span id="dayPlannedTotal">0h00 prévu</span>
+            <span id="dayTravelTotal">Trajets réalisés 0h00</span>
+          </div>
         </section>
       </div>
+      <button id="addVisitBtn" class="primary-button add-visit-action" type="button"><span aria-hidden="true">+</span> Intervention</button>
     </section>
 
     <section id="peoplePage" class="page">
@@ -97,6 +92,7 @@
           <button id="archivedPeopleBtn" type="button" aria-pressed="false">Archivés</button>
         </div>
         <input id="personSearch" class="search-input" type="search" aria-label="Rechercher un bénéficiaire" placeholder="Rechercher un bénéficiaire">
+        <button type="button" class="quiet-button recent-link" data-open-page="recentPage">Voir les accès récents</button>
       </section>
       <div id="peopleList"></div>
     </section>
@@ -108,7 +104,7 @@
             <button id="prevStatsMonth" class="icon-button" type="button" aria-label="Mois précédent">‹</button>
             <button id="nextStatsMonth" class="icon-button" type="button" aria-label="Mois suivant">›</button>
           </div>
-          <div><p class="section-kicker">Statistiques</p><h2 id="statsTitle" tabindex="-1" aria-live="polite"></h2></div>
+          <div><p class="section-kicker">Heures</p><h2 id="statsTitle" tabindex="-1" aria-live="polite"></h2></div>
         </div>
         <button id="openReportBtn" class="primary-button compact" type="button">Relevé mensuel</button>
       </div>
@@ -136,9 +132,8 @@
 
     <section id="recentPage" class="page">
       <div class="page-heading">
-        <p class="section-kicker">ACCÈS RAPIDE</p>
+        <button type="button" class="quiet-button" data-open-page="peoplePage">Retour aux bénéficiaires</button>
         <h2>Récents</h2>
-        <p class="subtitle">Tes derniers bénéficiaires et interventions.</p>
       </div>
       <section class="panel">
         <h3>Derniers bénéficiaires</h3>
@@ -155,6 +150,11 @@
         <p class="section-kicker">RÉGLAGES</p>
         <h2>Plus</h2>
       </div>
+
+      <aside id="backupReminder" class="backup-reminder" aria-label="Sauvegarde" hidden>
+        <p id="backupReminderText"></p>
+        <div><button type="button" id="reminderBackupBtn" class="mini-button">Sauvegarder</button><button type="button" id="snoozeBackupBtn" class="quiet-button">Plus tard</button></div>
+      </aside>
 
       <section class="settings-group">
         <button class="settings-row" data-open-settings="dataDialog">
@@ -184,13 +184,15 @@
           <span class="settings-chevron">›</span>
         </button>
 
+        <details class="settings-help">
+          <summary class="settings-row"><span class="settings-icon" aria-hidden="true">?</span><span class="settings-copy"><strong>Aide et retours</strong></span><span class="settings-chevron" aria-hidden="true">›</span></summary>
         <button class="settings-row" data-open-feedback="review"><span class="settings-icon">♥</span><span class="settings-copy"><strong>Donner mon avis</strong><small>Noter l’application et partager un retour</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-feedback="bug"><span class="settings-icon">!</span><span class="settings-copy"><strong>Signaler un bug</strong><small>Décrire un problème rencontré</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-feedback="idea"><span class="settings-icon">✦</span><span class="settings-copy"><strong>Proposer une idée</strong><small>Suggérer une amélioration</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-feedback="contact"><span class="settings-icon">✉</span><span class="settings-copy"><strong>Contacter le développeur</strong><small>Envoyer une question ou demander un rappel</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-settings="feedbackHistoryDialog"><span class="settings-icon">↻</span><span class="settings-copy"><strong>Historique des envois</strong><small>Consulter les retours envoyés ou en attente</small></span><span class="settings-chevron">›</span></button>
-        <button class="settings-row" data-open-settings="supportDialog"><span class="settings-icon">☕</span><span class="settings-copy"><strong>Soutenir le projet</strong><small>Rubrique prête pour un futur lien</small></span><span class="settings-chevron">›</span></button>
-        <button class="settings-row" data-open-settings="whatsNewDialog"><span class="settings-icon">★</span><span class="settings-copy"><strong>Nouveautés</strong><small>Découvrir la version 16</small></span><span class="settings-chevron">›</span></button>
+        </details>
+        <button class="settings-row" data-open-settings="whatsNewDialog"><span class="settings-icon">★</span><span class="settings-copy"><strong>Nouveautés</strong><small>Découvrir la version 17</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-settings="aboutDialog">
           <span class="settings-icon">i</span>
           <span class="settings-copy">
@@ -204,11 +206,10 @@
   </main>
 
   <nav class="bottom-nav" aria-label="Navigation principale">
-    <button data-page="planningPage" class="nav-button active" aria-current="page"><span>◫</span><small>Planning</small></button>
-    <button data-page="peoplePage" class="nav-button"><span>♙</span><small>Bénéficiaires</small></button>
-    <button data-page="statsPage" class="nav-button"><span>⌁</span><small>Statistiques</small></button>
-    <button data-page="recentPage" class="nav-button"><span>↶</span><small>Récent</small></button>
-    <button data-page="morePage" class="nav-button"><span>☰</span><small>Plus</small></button>
+    <button data-page="planningPage" class="nav-button active" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 11h18"/></svg><small>Planning</small></button>
+    <button data-page="peoplePage" class="nav-button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v2"/></svg><small>Bénéficiaires</small></button>
+    <button data-page="statsPage" class="nav-button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><small>Heures</small></button>
+    <button data-page="morePage" class="nav-button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><small>Plus</small><span id="backupStatusDot" class="backup-status-dot" aria-hidden="true" hidden></span></button>
   </nav>
 </div>
 
@@ -238,7 +239,7 @@
       </select></label>
       <label class="field"><span>Entrée</span><input id="visitStart" type="time" required></label>
       <label class="field"><span>Sortie</span><input id="visitEnd" type="time" required></label>
-      <label class="field"><span>Durée du trajet</span><input id="visitTravel" type="time" value="00:00"></label>
+      <label class="field"><span>Trajet (min)</span><input id="visitTravel" type="number" min="0" max="1439" step="1" inputmode="numeric" placeholder="Ex. 15"></label>
       <label class="field"><span>Kilomètres parcourus</span><input id="visitDistance" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex. 12,5"></label>
     </div>
     <p id="visitStatusHint" class="helper visit-status-hint">Les visites réalisées alimentent les heures travaillées.</p>
@@ -255,6 +256,12 @@
         <p id="repeatPreview" class="helper" aria-live="polite"></p>
       </div>
     </div>
+    <fieldset id="seriesFields" class="recurrence-fields series-fields" hidden>
+      <legend>Modifier la série</legend>
+      <label class="repeat-toggle"><input type="radio" name="seriesScope" id="seriesSingle" checked> Cette visite</label>
+      <label class="repeat-toggle"><input type="radio" name="seriesScope" id="seriesFollowing"> Cette visite et les suivantes</label>
+      <p class="helper" id="seriesScopeHint"></p>
+    </fieldset>
     <p id="visitConflict" class="warning-box" role="status" hidden></p>
     <p id="visitError" class="import-message error" role="alert" hidden></p>
 
@@ -265,6 +272,26 @@
         <button type="button" id="deleteVisitBtn" class="danger-button">Mettre à la corbeille</button>
       </div>
     </div>
+  </form>
+</dialog>
+
+<dialog id="finishVisitDialog" class="sheet-dialog settings-dialog" aria-labelledby="finishVisitTitle">
+  <form id="finishVisitForm" class="modal-card visit-form">
+    <div class="modal-header">
+      <div><p id="finishVisitDate" class="section-kicker"></p><h2 id="finishVisitTitle">Terminer la visite</h2></div>
+      <button type="button" class="close-button" data-close="finishVisitDialog" aria-label="Fermer">×</button>
+    </div>
+    <p id="finishVisitName" class="finish-visit-name"></p>
+    <div class="visit-form-grid">
+      <label class="field"><span>Début réel</span><input id="finishVisitStart" type="time" required></label>
+      <label class="field"><span>Fin réelle</span><input id="finishVisitEnd" type="time" required></label>
+      <label class="field"><span>Trajet (min)</span><input id="finishVisitTravel" type="number" min="0" max="1439" step="1" inputmode="numeric" placeholder="Ex. 15"></label>
+      <label class="field"><span>Kilomètres parcourus</span><input id="finishVisitDistance" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex. 12,5"></label>
+    </div>
+    <p id="finishVisitDuration" class="helper finish-visit-duration" aria-live="polite"></p>
+    <p id="finishVisitConflict" class="warning-box" role="status" hidden></p>
+    <p id="finishVisitError" class="import-message error" role="alert" hidden></p>
+    <button type="submit" class="primary-button full">Enregistrer comme réalisée</button>
   </form>
 </dialog>
 
@@ -500,10 +527,6 @@
         <p id="installStatusText">AidePlanning vérifie si l’application est installée.</p>
       </div>
     </div>
-    <div class="install-important">
-      <strong>Installation indispensable</strong>
-      <p>Installe AidePlanning sur l’écran d’accueil afin de bénéficier du stockage local le plus fiable possible et d’éviter une perte de données liée au navigateur.</p>
-    </div>
     <h4>Sur iPhone</h4>
     <p>Ouvre AidePlanning dans <strong>Safari</strong>, appuie sur Partager <strong>□↑</strong>, choisis <strong>Sur l’écran d’accueil</strong>, puis <strong>Ajouter</strong>.</p>
     <h4>Sur Android</h4>
@@ -522,7 +545,7 @@
       </div>
       <button type="button" class="close-button" data-close="aboutDialog">×</button>
     </div>
-    <p><strong>AidePlanning 16</strong> aide à organiser les interventions, les bénéficiaires, les trajets et les statistiques.</p>
+    <p><strong>AidePlanning 17</strong> aide à organiser les interventions, les bénéficiaires, les trajets et les statistiques.</p>
     <p>L’application fonctionne hors ligne, sans publicité et sans abonnement.</p>
     <p class="helper">Les informations sont enregistrées localement sur l’appareil.</p>
   </div>
@@ -556,13 +579,14 @@
     <button id="sendFeedbackBtn" type="submit" class="primary-button full"><span>Envoyer sans quitter l’application</span></button>
   </form>
 </dialog>
-<dialog id="supportDialog" class="sheet-dialog"><div class="modal-card info-panel centered-panel"><div class="modal-header"><div><p class="section-kicker">SOUTIEN</p><h2>Soutenir le projet</h2></div><button type="button" class="close-button" data-close="supportDialog">×</button></div><div class="large-emoji">☕</div><p>Si AidePlanning vous aide au quotidien, vous pourrez bientôt soutenir son développement.</p><p class="helper">Cette rubrique est prête pour un futur lien PayPal, Ko-fi ou Buy Me a Coffee.</p></div></dialog>
 <dialog id="whatsNewDialog" class="sheet-dialog">
   <div class="modal-card">
-    <div class="modal-header"><div><p class="section-kicker">Version 16</p><h2>Nouveautés</h2></div><button type="button" class="close-button" data-close="whatsNewDialog" aria-label="Fermer">×</button></div>
+    <div class="modal-header"><div><p class="section-kicker">Version 17</p><h2>Nouveautés</h2></div><button type="button" class="close-button" data-close="whatsNewDialog" aria-label="Fermer">×</button></div>
     <div class="whats-new-list">
-      <article><span aria-hidden="true">✓</span><div><strong>Heures saisies après une visite</strong><p>Une nouvelle visite déjà terminée est proposée comme réalisée. Confirmez d’anciennes visites prévues depuis les statistiques.</p></div></article>
-      <article><span aria-hidden="true">↔</span><div><strong>Kilomètres par intervention</strong><p>Saisissez la distance parcourue. Retrouvez-la dans les statistiques et les relevés.</p></div></article>
+      <article><span aria-hidden="true">✓</span><div><strong>La tournée du jour à l’ouverture</strong><p>Retrouvez la prochaine visite, l’itinéraire et la saisie des heures en fin d’intervention.</p></div></article>
+      <article><span aria-hidden="true">↻</span><div><strong>Modifier des visites récurrentes</strong><p>Choisissez une visite ou cette visite et les suivantes dans une série créée avec cette version.</p></div></article>
+      <article><span aria-hidden="true">✓</span><div><strong>Heures saisies après une visite</strong><p>Une nouvelle visite déjà terminée est proposée comme réalisée. Confirmez d’anciennes visites prévues dans Heures.</p></div></article>
+      <article><span aria-hidden="true">↔</span><div><strong>Kilomètres par intervention</strong><p>Saisissez la distance parcourue. Retrouvez-la dans Heures et dans les relevés.</p></div></article>
       <article><span aria-hidden="true">◫</span><div><strong>Déplacer et répéter les visites</strong><p>Modifiez la date, dupliquez une visite ou programmez une répétition hebdomadaire.</p></div></article>
       <article><span aria-hidden="true">≡</span><div><strong>Heures réalisées et relevé mensuel</strong><p>Le statut de chaque visite distingue le planning du travail effectué.</p></div></article>
       <article><span aria-hidden="true">⇩</span><div><strong>Historique récupérable</strong><p>Archivez les bénéficiaires et restaurez les visites depuis la corbeille.</p></div></article>
@@ -580,8 +604,9 @@
 
 <section id="printedReport" class="report-document" aria-hidden="true"></section>
 <div id="toast" class="toast"><span id="toastText" role="status"></span><button id="toastAction" type="button" hidden></button></div>
-<script src="data.js?v=16"></script>
-<script src="workflows.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="data.js?v=17"></script>
+<script src="workflows.js?v=17"></script>
+<script src="fieldwork.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

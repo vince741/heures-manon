@@ -18,6 +18,16 @@ function parseTime(time) {
   return hours * 60 + minutes;
 }
 
+function parseTravelMinutes(text, previous) {
+  const value = text.trim();
+  if (value && !/^\d+$/.test(value)) return null;
+  const minutes = Number(value);
+  if (minutes >= DAY_MINUTES) return null;
+  if (isTime(previous) && parseTime(previous) === minutes) return previous;
+  const hours = String(Math.floor(minutes / 60)).padStart(2, "0");
+  return `${hours}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
 function duration(start, end) {
   const difference = parseTime(end) - parseTime(start);
   return difference < 0 ? difference + DAY_MINUTES : difference;
@@ -31,9 +41,12 @@ function visitInterval(date, visit) {
   return { start, end: start + duration(visit.start, visit.end) };
 }
 
+function planningMinute(date) {
+  return dayTime(planningDateKey(date)) / 60000 + date.getHours() * 60 + date.getMinutes();
+}
+
 function hasVisitEnded(date, visit, now = new Date()) {
-  const currentMinute = dayTime(planningDateKey(now)) / 60000 + now.getHours() * 60 + now.getMinutes();
-  return visitInterval(date, visit).end <= currentMinute;
+  return visitInterval(date, visit).end <= planningMinute(now);
 }
 
 function isPlanningDate(date) {
@@ -47,7 +60,8 @@ function isPlanningVisit(visit) {
     isTime(visit.start) && isTime(visit.end) &&
     (visit.travel == null || visit.travel === "" || isTime(visit.travel)) &&
     (visit.distanceKm == null || isVisitDistance(visit.distanceKm)) &&
-    optionalText(visit.note) && (visit.status == null || Object.hasOwn(VISIT_STATUS, visit.status));
+    optionalText(visit.note) && (visit.status == null || Object.hasOwn(VISIT_STATUS, visit.status)) &&
+    (visit.seriesId == null || isId(visit.seriesId));
 }
 
 function isVisitDistance(value) {

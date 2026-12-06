@@ -27,12 +27,18 @@ function setVisitFields(visit, date, edit) {
   $("visitStatus").value = edit ? visit.status : "planned";
   $("visitStart").value = visit?.start || "08:00";
   $("visitEnd").value = visit?.end || "09:00";
-  $("visitTravel").value = visit?.travel || "00:00";
+  const travelMinutes = parseTime(visit?.travel);
+  $("visitTravel").value = travelMinutes ? String(travelMinutes) : "";
   $("visitDistance").value = edit && visit.distanceKm != null ? String(visit.distanceKm).replace(".", ",") : "";
   $("visitNote").value = visit?.note || "";
   $("repeatVisit").checked = false;
   $("repeatUntil").value = "";
   $("editVisitActions").hidden = !edit;
+  const following = edit ? seriesFollowers(visit, date) : [];
+  $("seriesFields").hidden = !following.length;
+  $("seriesSingle").checked = true;
+  $("seriesFollowing").checked = false;
+  $("seriesScopeHint").textContent = `${visitCount(following.length)} après celle-ci. La date, le bénéficiaire et les horaires peuvent être modifiés ensemble.`;
   updateVisitPersonButton(visit?.personId || "");
   setVisitNotice("visitError", "");
   refreshVisitDraft();
@@ -46,11 +52,12 @@ function openVisit(id = null) {
 }
 
 function visitDraft() {
+  const previous = db.visits[editingVisitDate]?.find(visit => visit.id === editingVisitId);
   return {
     personId: $("visitPerson").value,
     start: $("visitStart").value,
     end: $("visitEnd").value,
-    travel: $("visitTravel").value || "00:00",
+    travel: parseTravelMinutes($("visitTravel").value, previous?.travel),
     distanceKm: parseVisitDistance($("visitDistance").value),
     note: $("visitNote").value.trim(),
     status: $("visitStatus").value
@@ -61,9 +68,9 @@ function visitIsoLabel(date, options) {
   return new Date(date + "T12:00:00").toLocaleDateString("fr-FR", options);
 }
 
-function visitDraftConflictCount(date, draft) {
+function visitDraftConflictCount(date, draft, sourceDate = editingVisitDate, sourceId = editingVisitId) {
   const current = { ...db.visits };
-  if (editingVisitDate) current[editingVisitDate] = (current[editingVisitDate] || []).filter(visit => visit.id !== editingVisitId);
+  if (sourceDate) current[sourceDate] = (current[sourceDate] || []).filter(visit => visit.id !== sourceId);
   const candidate = { ...draft };
   current[date] = [...(current[date] || []), candidate];
   return conflictsOnDate(current, date).filter(([a, b]) => a.visit === candidate || b.visit === candidate).length;
@@ -103,6 +110,72 @@ function removeVisitFromDay(visits, date, id) {
   else delete visits[date];
 }
 
+function sameVisitSlot(first, second) {
+  return first.personId === second.personId && parseTime(first.start) === parseTime(second.start) &&
+    parseTime(first.end) === parseTime(second.end);
+}
+
+function seriesFollowers(visit, date) {
+  const now = new Date();
+  if (!visit?.seriesId || visit.status !== "planned" || hasVisitEnded(date, visit, now)) return [];
+  return Object.entries(db.visits).flatMap(([day, entries]) => day < date ? [] : entries
+    .filter(entry => entry.id !== visit.id && entry.seriesId === visit.seriesId && entry.status === "planned" &&
+      !hasVisitEnded(day, entry, now) && (day > date || parseTime(entry.start) > parseTime(visit.start)))
+    .map(entry => ({ day, visit: entry })));
+}
+
+function buildVisitChanges(original, draft, dates) {
+  const visits = { ...db.visits };
+  if (original) removeVisitFromDay(visits, editingVisitDate, original.id);
+  const inserted = [];
+  let skipped = 0;
+  for (const [index, day] of dates.entries()) {
+    const status = index === 0 ? draft.status : "planned";
+    const dayVisits = visits[day] || [];
+    const alreadyExists = dayVisits.some(visit => visit.status !== "cancelled" && sameVisitSlot(visit, draft));
+    const keepingOriginalSlot = original && day === editingVisitDate && sameVisitSlot(original, draft);
+    if (status !== "cancelled" && alreadyExists && !keepingOriginalSlot) {
+      skipped++;
+      continue;
+    }
+    const visit = { ...original, ...draft, id: original?.id || uid("visit"), status };
+    if (original?.seriesId && !keepingOriginalSlot) delete visit.seriesId;
+    if (visit.distanceKm === null || index > 0) delete visit.distanceKm;
+    visits[day] = [...dayVisits, visit];
+    inserted.push({ day, visit });
+  }
+  if (inserted.length > 1) {
+    const seriesId = uid("series");
+    inserted.forEach(({ visit }) => { visit.seriesId = seriesId; });
+  }
+  return { visits, inserted, skipped };
+}
+
+function buildSeriesChanges(original, draft, date, followers) {
+  const visits = { ...db.visits };
+  const shift = dayTime(date) - dayTime(editingVisitDate);
+  const sourceVisit = { ...original, ...draft };
+  if (sourceVisit.distanceKm === null) delete sourceVisit.distanceKm;
+  const changedFields = ["personId", "start", "end"].filter(field => original[field] !== draft[field]);
+  const source = [{ day: editingVisitDate, visit: original }, ...followers];
+  const inserted = source.map(({ day, visit }, index) => {
+    const updated = index === 0 ? sourceVisit : { ...visit };
+    if (index > 0) changedFields.forEach(field => { updated[field] = draft[field]; });
+    removeVisitFromDay(visits, day, visit.id);
+    return { day: dayKeyFromTime(dayTime(day) + shift), visit: updated };
+  });
+  for (const [index, { day, visit }] of inserted.entries()) {
+    const dayVisits = visits[day] || [];
+    if (!isPlanningDate(day) || !duration(visit.start, visit.end)) throw new Error("Vérifiez les dates et les horaires de la série.");
+    const keepingSlot = day === source[index].day && sameVisitSlot(source[index].visit, visit);
+    if (visit.status !== "cancelled" && !keepingSlot && dayVisits.some(entry => entry.status !== "cancelled" && sameVisitSlot(entry, visit))) {
+      throw new Error(`Une visite identique existe déjà le ${visitIsoLabel(day, { day: "numeric", month: "long" })}.`);
+    }
+    visits[day] = [...dayVisits, visit];
+  }
+  return { visits, inserted, skipped: 0 };
+}
+
 function saveVisit(event) {
   event.preventDefault();
   const date = $("visitDate").value;
@@ -113,9 +186,10 @@ function saveVisit(event) {
   if (editingVisitId && !original) return fail("Cette intervention a changé. Fermez et rouvrez sa fiche.");
   if (!beneficiary) return fail("Choisissez un bénéficiaire.");
   if (beneficiary.archived && original?.personId !== beneficiary.id) return fail("Réactivez ce bénéficiaire avant de créer une visite.");
-  if (!isPlanningDate(date) || !isTime(draft.start) || !isTime(draft.end) || !isTime(draft.travel) || !duration(draft.start, draft.end)) {
+  if (!isPlanningDate(date) || !isTime(draft.start) || !isTime(draft.end) || !duration(draft.start, draft.end)) {
     return fail("Vérifiez la date et les horaires de la visite.");
   }
+  if (!draft.travel) return fail("Saisissez la durée du trajet en minutes entières, de 0 à 1 439.");
   if (Number.isNaN(draft.distanceKm)) return fail("Saisissez une distance positive ou nulle, avec au plus trois décimales (par ex. 12,5 km).");
 
   const repeats = !original && $("repeatVisit").checked && draft.status !== "cancelled";
@@ -124,38 +198,25 @@ function saveVisit(event) {
     return fail("Sélectionnez une date de fin au moins une semaine après la première visite.");
   }
   const dates = repeats ? weeklyDates(date, last) : [date];
-  const visits = { ...db.visits };
-  if (original) removeVisitFromDay(visits, editingVisitDate, original.id);
-  const inserted = [];
-  let skipped = 0;
-  for (const [index, day] of dates.entries()) {
-    const status = index === 0 ? draft.status : "planned";
-    const dayVisits = visits[day] || [];
-    const alreadyExists = dayVisits.some(visit => visit.status !== "cancelled" && visit.personId === draft.personId &&
-      parseTime(visit.start) === parseTime(draft.start) && parseTime(visit.end) === parseTime(draft.end));
-    const keepingOriginalSlot = original && day === editingVisitDate && original.personId === draft.personId &&
-      original.start === draft.start && original.end === draft.end;
-    if (status !== "cancelled" && alreadyExists && !keepingOriginalSlot) {
-      skipped++;
-      continue;
-    }
-    const visit = { ...original, ...draft, id: original?.id || uid("visit"), status };
-    if (visit.distanceKm === null || index > 0) delete visit.distanceKm;
-    visits[day] = [...dayVisits, visit];
-    inserted.push({ day, visit });
+  const editSeries = original && $("seriesFollowing").checked && (date !== editingVisitDate || !sameVisitSlot(original, draft));
+  const following = editSeries ? seriesFollowers(original, editingVisitDate) : [];
+  let changes;
+  try {
+    changes = following.length ? buildSeriesChanges(original, draft, date, following) : buildVisitChanges(original, draft, dates);
+    if (!changes.inserted.length) return fail(repeats ? "Les visites de cette série sont déjà présentes." : "Une visite est déjà enregistrée à ces horaires pour ce bénéficiaire.");
+    storePlanning({ ...db, visits: changes.visits });
   }
-  if (!inserted.length) return fail(repeats ? "Les visites de cette série sont déjà présentes." : "Une visite est déjà enregistrée à ces horaires pour ce bénéficiaire.");
-
-  try { storePlanning({ ...db, visits }); }
   catch (error) { return fail(error.message); }
 
+  const { visits, inserted, skipped } = changes;
   rememberRecentPerson(draft.personId);
   selectedDate = new Date(inserted[0].day + "T12:00:00");
   currentMonth = new Date(selectedDate);
   $("visitDialog").close();
   render();
   const conflicts = inserted.filter(({ day, visit }) => conflictsOnDate(visits, day).some(([a, b]) => a.visit === visit || b.visit === visit)).length;
-  const saved = repeats ? `${visitCount(inserted.length)} ajoutée${inserted.length > 1 ? "s" : ""}.` : "Intervention enregistrée.";
+  const saved = following.length ? `${visitCount(inserted.length)} mises à jour.`
+    : repeats ? `${visitCount(inserted.length)} ajoutée${inserted.length > 1 ? "s" : ""}.` : "Intervention enregistrée.";
   const duplicates = skipped ? ` ${visitCount(skipped)} déjà présente${skipped > 1 ? "s" : ""}.` : "";
   const warnings = conflicts ? ` ${visitCount(conflicts)} avec chevauchement.` : "";
   toast(saved + duplicates + warnings);
@@ -223,6 +284,7 @@ function renderBackupReminder() {
   const now = new Date().getTime();
   const hasData = Boolean(db.people.length || Object.keys(db.visits).length || db.trash.length);
   $("backupReminder").hidden = !hasData || now < snoozed || (lastExport > 0 && now - lastExport < 30 * DAY_MS);
+  $("backupStatusDot").hidden = $("backupReminder").hidden;
   $("backupReminderText").textContent = lastExport ? "Votre dernier export date de plus d’un mois." : "Gardez une copie de vos données en cas de changement de téléphone.";
   $("lastBackupText").textContent = lastExport ? `Dernier export JSON le ${new Date(lastExport).toLocaleDateString("fr-FR")}.` : "Date du dernier export JSON inconnue.";
 }
@@ -331,6 +393,7 @@ function bindWorkflows() {
     try { localStorage.setItem(BACKUP_SNOOZE_KEY, String(new Date().getTime() + 7 * DAY_MS)); }
     catch { /* Keep the dismissal for the current screen. */ }
     $("backupReminder").hidden = true;
+    $("backupStatusDot").hidden = true;
   };
   $("prevStatsMonth").onclick = () => moveMonth(-1);
   $("nextStatsMonth").onclick = () => moveMonth(1);
