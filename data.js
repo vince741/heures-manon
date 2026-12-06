@@ -60,7 +60,10 @@ function isPlanningVisit(visit) {
     isTime(visit.start) && isTime(visit.end) &&
     (visit.travel == null || visit.travel === "" || isTime(visit.travel)) &&
     (visit.distanceKm == null || isVisitDistance(visit.distanceKm)) &&
-    optionalText(visit.note) && (visit.status == null || Object.hasOwn(VISIT_STATUS, visit.status)) &&
+    optionalText(visit.note) && optionalText(visit.outcome) &&
+    (visit.tasks == null || (Array.isArray(visit.tasks) && visit.tasks.every(task =>
+      isRecord(task) && isId(task.label) && typeof task.done === "boolean"))) &&
+    (visit.status == null || Object.hasOwn(VISIT_STATUS, visit.status)) &&
     (visit.seriesId == null || isId(visit.seriesId));
 }
 

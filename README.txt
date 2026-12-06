@@ -1,4 +1,4 @@
-AidePlanning 17
+AidePlanning 18
 
 METTRE À JOUR EN GARDANT SES DONNÉES
 
@@ -11,7 +11,7 @@ METTRE À JOUR EN GARDANT SES DONNÉES
    déjà publiée.
 3. Ouvrez l’application à son adresse habituelle avec Internet. Fermez-la
    complètement et rouvrez-la pour actualiser le cache hors ligne.
-   Plus → À propos doit afficher AidePlanning 17.
+   Plus → À propos doit afficher AidePlanning 18.
 4. Vérifiez quelques fiches, horaires et notes ainsi que le total d’un mois
    passé dans Heures. Sur le même appareil et dans la même installation,
    les données locales existantes sont reprises à l’ouverture.
@@ -28,6 +28,28 @@ Cette option demande une confirmation et conserve une copie téléchargeable
 de l’état précédent. Gardez votre ancien fichier JSON jusqu’à avoir vérifié
 les données. Pour tester la restauration avec de vraies données, utilisez
 une installation de test distincte de l’application du quotidien.
+
+NOUVEAUTÉS DE LA V18
+
+- En vue Jour, touchez un jour de la semaine pour afficher sa tournée. Le
+  point indique la présence de visites prévues ou réalisées. Le bouton
+  Intervention crée un créneau pour le jour sélectionné.
+- Touchez le nom dans la tournée ou une visite dans la semaine pour ouvrir
+  sa fiche. Les informations utiles déjà enregistrées sur le bénéficiaire
+  y apparaissent avec la note de l’intervention. Modifier la visite ouvre
+  le formulaire de saisie.
+- Lors de la création ou de la modification, ouvrez Tâches du passage et
+  saisissez une tâche par ligne. Cochez les tâches dans la fiche une fois
+  le créneau commencé. Chaque coche est enregistrée sur cet appareil.
+  Les nouvelles répétitions et duplications commencent avec des cases vides.
+- En terminant une visite, vous pouvez écrire un bilan pour la prochaine
+  fois. Il est aussi modifiable sur une visite réalisée. La fiche du prochain
+  passage chez la même personne affiche le dernier bilan antérieur disponible.
+  Les bilans et les tâches sont inclus dans la sauvegarde JSON.
+- Dans Heures → Relevé mensuel, sélectionnez un bénéficiaire pour imprimer
+  uniquement ses heures réalisées et ses kilomètres du mois. Masquer les
+  noms s’applique aussi au titre du relevé individuel. Les consignes, tâches
+  et bilans restent en dehors du relevé.
 
 GESTION DES VISITES
 
@@ -47,7 +69,7 @@ GESTION DES VISITES
 - Pour une nouvelle intervention, cochez Répéter toutes les semaines et
   choisissez la date de fin. Les occurrences suivantes sont prévues.
   Les créneaux identiques déjà enregistrés pour le bénéficiaire sont
-  ignorés. Pour une série créée dans la V17, ouvrez une occurrence à venir
+  ignorés. Pour une série créée depuis la V17, ouvrez une occurrence à venir
   et choisissez Cette visite ou Cette visite et les suivantes. Le second
   choix peut modifier le bénéficiaire, les dates et les horaires de la
   série, tout en préservant les anciennes visites, les notes et les trajets

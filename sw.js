@@ -1,8 +1,8 @@
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = `aideplanning:${SCOPE.href}:`;
-const CACHE = `${CACHE_PREFIX}v17`;
-const INDEX = new URL("index.html?v=17", SCOPE).href;
-const ASSETS = [INDEX, ...["style.css?v=17", "data.js?v=17", "workflows.js?v=17", "fieldwork.js?v=17", "app.js?v=17", "manifest.json", "icon.svg"].map(path => new URL(path, SCOPE).href)];
+const CACHE = `${CACHE_PREFIX}v18`;
+const INDEX = new URL("index.html?v=18", SCOPE).href;
+const ASSETS = [INDEX, ...["style.css?v=18", "data.js?v=18", "workflows.js?v=18", "fieldwork.js?v=18", "app.js?v=18", "manifest.json", "icon.svg"].map(path => new URL(path, SCOPE).href)];
 
 self.addEventListener("install", event => {
   const requests = ASSETS.map(url => new Request(url, { cache: "reload" }));

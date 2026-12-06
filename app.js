@@ -99,6 +99,7 @@ function renderPlanning(){
   $("weekCalendar").hidden=!weekly;
   $("monthCalendar").hidden=planningView!=="month";
   $("dayPanel").hidden=!daily;
+  $("dayStrip").hidden=!daily;
   document.querySelectorAll("[data-planning-view]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.planningView===planningView)));
   $("prevPeriod").setAttribute("aria-label",daily?"Jour précédent":weekly?"Semaine précédente":"Mois précédent");
   $("nextPeriod").setAttribute("aria-label",daily?"Jour suivant":weekly?"Semaine suivante":"Mois suivant");
@@ -109,6 +110,7 @@ function renderPlanning(){
   $("planningDateCaption").textContent=fullDay(selectedDate);
   if(daily){
     $("periodTitle").textContent=today?"Aujourd’hui":fullDay(selectedDate);
+    renderDayStrip();
     return;
   }
 
@@ -190,7 +192,7 @@ function selectPlanningDay(event){
   if(button.dataset.visitDate){
     markSelectedDay();
     renderDay();
-    openVisit(button.dataset.visitId);
+    openVisitBrief(key,button.dataset.visitId);
     return;
   }
   planningView="day";
@@ -200,8 +202,9 @@ function selectPlanningDay(event){
 function renderDay(){
   const key=dateKey(selectedDate),visits=orderedVisits(key),totals=visitTotals(visits);
   const now=new Date();
+  tourRenderedAt=now;
   const toConfirm=visits.filter(visit=>visit.status==="planned"&&hasVisitEnded(key,visit,now)).length;
-  $("selectedDateTitle").textContent="Interventions";
+  $("selectedDateTitle").textContent="Ma tournée";
   $("selectedDateCount").textContent=visitCount(visits.length)+(toConfirm?` · ${toConfirm} à confirmer`:"");
   $("dayWorkTotal").textContent=`${fmt(totals.done)} réalisé`;
   $("dayPlannedTotal").textContent=`${fmt(totals.planned)} prévu`;
@@ -224,7 +227,7 @@ function renderPeople(){
   filtered.forEach(p=>{
     const all=Object.entries(db.visits).flatMap(([date,v])=>v.filter(x=>x.personId===p.id).map(x=>({...x,date})));
     const card=document.createElement("article");card.className="person-card";
-    card.innerHTML=`<h3 class="person-heading" data-color="${colorOf(p)}"><span aria-hidden="true"></span>${esc(p.name)}</h3><div class="person-meta">${p.address?`📍 ${esc(p.address)}<br>`:""}${p.phone?`📞 ${esc(p.phone)}<br>`:""}${visitCount(all.length)} · ${fmt(visitTotals(all).done)} réalisé</div><div class="person-actions"><button class="mini-button detail">Voir la fiche</button><button class="mini-button edit">Modifier</button></div>`;
+    card.innerHTML=`<h3 class="person-heading" data-color="${colorOf(p)}"><span aria-hidden="true"></span>${esc(p.name)}</h3><div class="person-meta">${p.address?`<p>${esc(p.address)}</p>`:""}${p.phone?`<p>${esc(p.phone)}</p>`:""}<small>${visitCount(all.length)} · ${fmt(visitTotals(all).done)} réalisé</small></div><div class="person-actions"><button class="mini-button detail">Voir la fiche</button><button class="mini-button edit">Modifier</button></div>`;
     card.querySelector(".detail").onclick=()=>openPersonDetail(p.id);card.querySelector(".edit").onclick=()=>openPerson(p.id);list.appendChild(card);
   });
 }
@@ -263,7 +266,7 @@ function renderRecent(){
   const today=dateKey(new Date());
   const all=Object.entries(db.visits).filter(([date])=>date<=today).flatMap(([date,v])=>v.map(x=>({...x,date}))).sort((a,b)=>(b.date+b.start).localeCompare(a.date+a.start)).slice(0,8);
   $("recentVisitsList").innerHTML=all.length?all.map(v=>`<button class="visit-card recent-visit" data-date="${v.date}" data-id="${esc(v.id)}"><div><h3>${esc(beneficiaryName(person(v.personId)))}</h3><div class="visit-time">${new Date(v.date+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"})} · ${v.start} → ${v.end}</div></div><div class="visit-side">${statusBadge(v)}<strong>${fmt(duration(v.start,v.end))}</strong></div></button>`).join(""):'<div class="empty-state">Aucune intervention récente.</div>';
-  document.querySelectorAll(".recent-visit").forEach(b=>b.onclick=()=>{selectedDate=new Date(b.dataset.date+"T12:00:00");currentMonth=new Date(selectedDate);showPage("planningPage");render();setTimeout(()=>openVisit(b.dataset.id),50)});
+  document.querySelectorAll(".recent-visit").forEach(b=>b.onclick=()=>{selectedDate=new Date(b.dataset.date+"T12:00:00");currentMonth=new Date(selectedDate);planningView="day";showPage("planningPage");render();openVisitBrief(b.dataset.date,b.dataset.id)});
 }
 function updateVisitPersonButton(id=""){const p=person(id);$("visitPerson").value=id||"";$("visitPersonLabel").textContent=p?`${p.name}${p.archived?" (archivé)":""}`:"Choisir une personne"}
 function pickerPersonButton(p){return `<button type="button" class="picker-person" data-person-id="${esc(p.id)}"><span><strong>${esc(p.name)}</strong>${p.phone?`<small>${esc(p.phone)}</small>`:""}</span><span>›</span></button>`}
@@ -294,13 +297,28 @@ function openPerson(id=null){
 function openPersonDetail(id){
   const p=person(id);if(!p)return;
   const all=Object.entries(db.visits).flatMap(([date,v])=>v.filter(x=>x.personId===id).map(x=>({...x,date}))).sort((a,b)=>(b.date+b.start).localeCompare(a.date+a.start));
+  const now=planningMinute(new Date());
+  const next=all.slice().reverse().find(v=>v.status==="planned"&&visitInterval(v.date,v).start>=now);
+  $("detailUpcoming").hidden=!next;
+  if(next){
+    $("detailUpcomingTime").textContent=`${visitIsoLabel(next.date,{weekday:"long",day:"numeric",month:"long",year:"numeric"})} · ${next.start}`;
+    $("detailUpcoming").onclick=()=>{
+      $("personDetailDialog").close();
+      selectedDate=new Date(next.date+"T12:00:00");
+      currentMonth=new Date(selectedDate);
+      planningView="day";
+      showPage("planningPage");
+      render();
+      openVisitBrief(next.date,next.id);
+    };
+  }
   $("detailName").textContent=p.archived?`${p.name} · Archivé`:p.name;
-  $("detailContact").innerHTML=`${p.address?`<div>📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}" target="_blank">${esc(p.address)}</a></div>`:""}${p.phone?`<div>📞 <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a></div>`:""}${p.notes?`<div>📝 ${esc(p.notes)}</div>`:""}`;
+  $("detailContact").innerHTML=`${p.address?`<div><small>Adresse</small><span>${esc(p.address)}</span></div>`:""}${p.phone?`<div><small>Téléphone</small><span>${esc(p.phone)}</span></div>`:""}${contactLinks(p)}${p.notes?`<div><small>Consignes du bénéficiaire</small><p>${esc(p.notes)}</p></div>`:""}`;
   const summary=visitTotals(all);
   $("detailWork").textContent=fmt(summary.done);$("detailTravel").textContent=fmt(summary.travel);$("detailVisits").textContent=summary.doneCount;
   $("detailDistance").textContent=fmtDistance(totalDistanceKm(summary));
   $("detailDistance").hidden=!summary.distanceCount;
-  $("detailHistory").innerHTML=all.map(v=>`<div class="history-item"><div class="row"><strong>${new Date(v.date+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})}</strong>${statusBadge(v)}</div><div>${v.start} → ${v.end} · trajet ${travelLabel(v)}</div>${v.note?`<div class="visit-note">${esc(v.note)}</div>`:""}</div>`).join("")||'<div class="empty-state">Aucune intervention.</div>';
+  $("detailHistory").innerHTML=all.map(v=>`<div class="history-item"><div class="row"><strong>${visitIsoLabel(v.date,{day:"numeric",month:"long",year:"numeric"})}</strong>${statusBadge(v)}</div><div>${v.start} → ${v.end} · trajet ${travelLabel(v)}</div>${v.note?`<div class="visit-note">${esc(v.note)}</div>`:""}${v.outcome?`<div class="history-outcome"><strong>Bilan du passage</strong><p>${esc(v.outcome)}</p></div>`:""}</div>`).join("")||'<div class="empty-state">Aucune intervention.</div>';
   $("personDetailDialog").showModal();
 }
 function showPage(id){
@@ -502,7 +520,7 @@ refreshImportPreview();
 const FEEDBACK_ENDPOINT="https://script.google.com/macros/s/AKfycbzE9UqtjOEAfOv7DEW3uQ3hboZbz6fQYC9UxOqEXeJiR5iRFtAcy-7Tk5OiM9iBJtTZXA/exec";
 const FEEDBACK_QUEUE_KEY="aideplanning_feedback_queue_v12";
 const FEEDBACK_HISTORY_KEY="aideplanning_feedback_history_v12";
-const APP_VERSION="17";
+const APP_VERSION="18";
 const feedbackConfigs={
   review:{type:"❤️ Avis",title:"Donner mon avis",emoji:"♥",intro:"Merci d’utiliser AidePlanning. Votre avis aide à améliorer l’application.",rating:true},
   bug:{type:"🐞 Bug",title:"Signaler un bug",emoji:"🐞",intro:"Décrivez précisément le problème rencontré afin qu’il puisse être corrigé.",rating:false},

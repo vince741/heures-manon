@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <div class="app-shell">
@@ -42,6 +42,7 @@
             <button type="button" data-planning-view="month" aria-pressed="false">Mois</button>
           </div>
         </div>
+        <div id="dayStrip" class="day-strip" role="group" aria-label="Choisir un jour de la semaine" hidden></div>
         <dl class="period-summary">
           <div><dt>Prévues</dt><dd id="periodPlanned">0h00</dd></div>
           <div><dt>Réalisées</dt><dd id="periodWork">0h00</dd></div>
@@ -49,6 +50,10 @@
         </dl>
       </section>
 
+      <div class="tour-heading">
+        <div class="tour-title"><h2 id="selectedDateTitle" tabindex="-1"></h2><p id="selectedDateCount" class="helper"></p></div>
+        <button id="addVisitBtn" class="primary-button add-visit-action" type="button"><span aria-hidden="true">+</span> Intervention</button>
+      </div>
       <div id="planningLayout" class="planning-layout">
         <section id="monthCalendar" class="panel calendar-panel" aria-label="Calendrier du mois" hidden>
           <div class="weekdays" aria-hidden="true">
@@ -60,12 +65,6 @@
         <section id="weekCalendar" class="week-calendar" aria-label="Planning de la semaine" hidden></section>
 
         <section id="dayPanel" class="day-panel" aria-labelledby="selectedDateTitle">
-          <div class="section-heading">
-            <div>
-              <h2 id="selectedDateTitle" tabindex="-1"></h2>
-              <p id="selectedDateCount" class="helper"></p>
-            </div>
-          </div>
           <div id="dayWarnings"></div>
           <div id="visitsList" class="visit-list"></div>
           <div class="day-summary" aria-label="Totaux de la journée">
@@ -75,7 +74,6 @@
           </div>
         </section>
       </div>
-      <button id="addVisitBtn" class="primary-button add-visit-action" type="button"><span aria-hidden="true">+</span> Intervention</button>
     </section>
 
     <section id="peoplePage" class="page">
@@ -108,6 +106,10 @@
         </div>
         <button id="openReportBtn" class="primary-button compact" type="button">Relevé mensuel</button>
       </div>
+      <section id="statsPending" class="panel stats-pending" aria-labelledby="statsPendingTitle" hidden>
+        <div><h3 id="statsPendingTitle">Visites passées à confirmer</h3><p id="statsPendingSummary" class="helper"></p></div>
+        <button id="openPendingVisitsBtn" class="mini-button" type="button">Vérifier les visites</button>
+      </section>
       <div class="stats-grid">
         <article class="stat-card"><span>Heures réalisées</span><strong id="statWork">0h00</strong></article>
         <article class="stat-card"><span>Heures à venir</span><strong id="statPlanned">0h00</strong></article>
@@ -116,10 +118,6 @@
         <article class="stat-card"><span>Jours travaillés</span><strong id="statDays">0</strong></article>
         <article class="stat-card"><span>Visites annulées</span><strong id="statCancelled">0</strong></article>
       </div>
-      <section id="statsPending" class="panel stats-pending" aria-labelledby="statsPendingTitle" hidden>
-        <div><h3 id="statsPendingTitle">Visites passées à confirmer</h3><p id="statsPendingSummary" class="helper"></p></div>
-        <button id="openPendingVisitsBtn" class="mini-button" type="button">Vérifier les visites</button>
-      </section>
       <section class="panel">
         <h3>Heures réalisées par semaine</h3>
         <div id="weekStats"></div>
@@ -192,7 +190,7 @@
         <button class="settings-row" data-open-feedback="contact"><span class="settings-icon">✉</span><span class="settings-copy"><strong>Contacter le développeur</strong><small>Envoyer une question ou demander un rappel</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-settings="feedbackHistoryDialog"><span class="settings-icon">↻</span><span class="settings-copy"><strong>Historique des envois</strong><small>Consulter les retours envoyés ou en attente</small></span><span class="settings-chevron">›</span></button>
         </details>
-        <button class="settings-row" data-open-settings="whatsNewDialog"><span class="settings-icon">★</span><span class="settings-copy"><strong>Nouveautés</strong><small>Découvrir la version 17</small></span><span class="settings-chevron">›</span></button>
+        <button class="settings-row" data-open-settings="whatsNewDialog"><span class="settings-icon">★</span><span class="settings-copy"><strong>Nouveautés</strong><small>Découvrir la version 18</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-settings="aboutDialog">
           <span class="settings-icon">i</span>
           <span class="settings-copy">
@@ -245,9 +243,13 @@
     <p id="visitStatusHint" class="helper visit-status-hint">Les visites réalisées alimentent les heures travaillées.</p>
 
     <label class="field">
-      <span>Note</span>
+      <span>Note de l’intervention</span>
       <textarea id="visitNote" rows="3" placeholder="Ménage, courses, accompagnement…"></textarea>
     </label>
+    <details id="visitTaskFields" class="task-editor"><summary>Tâches du passage <span id="visitTaskCount"></span></summary>
+      <label class="field"><span>Une tâche par ligne</span><textarea id="visitTasks" rows="3" placeholder="Faire les courses&#10;Ranger les provisions"></textarea></label>
+    </details>
+    <label id="visitOutcomeField" class="field" hidden><span>Bilan du passage</span><textarea id="visitOutcome" rows="2" placeholder="À retenir pour la prochaine visite"></textarea></label>
 
     <div id="recurrenceFields" class="recurrence-fields">
       <label class="repeat-toggle"><input id="repeatVisit" type="checkbox"> Répéter toutes les semaines</label>
@@ -275,6 +277,20 @@
   </form>
 </dialog>
 
+<dialog id="briefDialog" class="sheet-dialog settings-dialog" aria-labelledby="briefName">
+  <div class="modal-card visit-brief">
+    <div class="modal-header"><div><p id="briefDate" class="section-kicker"></p><h2 id="briefName"></h2></div><button type="button" class="close-button" data-close="briefDialog" aria-label="Fermer">×</button></div>
+    <div id="briefWhen" class="brief-when"></div>
+    <div id="briefContact" class="brief-contact"></div>
+    <section id="briefInstructionsBlock" class="brief-section"><h3>Consignes du bénéficiaire</h3><p id="briefInstructions"></p></section>
+    <section id="briefNoteBlock" class="brief-section"><h3>Note de l’intervention</h3><p id="briefNote"></p></section>
+    <section id="briefTasksBlock" class="brief-section"><h3 id="briefTasksTitle">Tâches du passage</h3><div id="briefTasks"></div><p id="briefTaskError" class="import-message error" role="alert" hidden></p></section>
+    <section id="briefOutcomeBlock" class="brief-section"><h3>Bilan du passage</h3><p id="briefOutcome"></p></section>
+    <section id="briefLastBlock" class="brief-section"><h3>Dernier bilan avant ce passage</h3><small id="briefLastDate"></small><p id="briefLast"></p></section>
+    <div class="brief-actions"><button type="button" id="briefEdit" class="route-action">Modifier la visite</button><button type="button" id="briefFinish" class="route-action route-finish">Terminer la visite</button></div>
+  </div>
+</dialog>
+
 <dialog id="finishVisitDialog" class="sheet-dialog settings-dialog" aria-labelledby="finishVisitTitle">
   <form id="finishVisitForm" class="modal-card visit-form">
     <div class="modal-header">
@@ -289,6 +305,7 @@
       <label class="field"><span>Kilomètres parcourus</span><input id="finishVisitDistance" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex. 12,5"></label>
     </div>
     <p id="finishVisitDuration" class="helper finish-visit-duration" aria-live="polite"></p>
+    <label class="field"><span>Bilan du passage <small>(facultatif)</small></span><textarea id="finishVisitOutcome" rows="2" placeholder="À retenir pour la prochaine visite"></textarea></label>
     <p id="finishVisitConflict" class="warning-box" role="status" hidden></p>
     <p id="finishVisitError" class="import-message error" role="alert" hidden></p>
     <button type="submit" class="primary-button full">Enregistrer comme réalisée</button>
@@ -358,15 +375,16 @@
         <p class="section-kicker">FICHE BÉNÉFICIAIRE</p>
         <h2 id="detailName"></h2>
       </div>
-      <button type="button" class="close-button" data-close="personDetailDialog">×</button>
+      <button type="button" class="close-button" data-close="personDetailDialog" aria-label="Fermer">×</button>
     </div>
     <div id="detailContact" class="detail-contact"></div>
+    <button id="detailUpcoming" class="detail-upcoming" type="button" hidden><span>Prochain passage</span><strong id="detailUpcomingTime"></strong><b aria-hidden="true">›</b></button>
     <div class="detail-stats">
       <article><span>Heures réalisées</span><strong id="detailWork"></strong></article>
       <article><span>Trajets réalisés</span><strong id="detailTravel"></strong><span id="detailDistance" hidden></span></article>
       <article><span>Visites réalisées</span><strong id="detailVisits"></strong></article>
     </div>
-    <h3>Historique des interventions</h3>
+    <h3>Toutes les interventions</h3>
     <div id="detailHistory" class="history"></div>
   </div>
 </dialog>
@@ -488,6 +506,7 @@
 <dialog id="reportDialog" class="sheet-dialog report-dialog" aria-labelledby="reportTitle">
   <div class="modal-card">
     <div class="modal-header report-controls"><h2 id="reportTitle">Relevé mensuel</h2><button type="button" class="close-button" data-close="reportDialog" aria-label="Fermer">×</button></div>
+    <label class="field report-controls"><span>Bénéficiaire du relevé</span><select id="reportPerson" class="form-select"></select></label>
     <label class="repeat-toggle report-controls"><input type="checkbox" id="reportHideNames"> Masquer les noms des bénéficiaires</label>
     <p id="reportPendingHint" class="warning-box report-controls" hidden></p>
     <article id="reportDocument" class="report-document" aria-label="Relevé des heures réalisées"></article>
@@ -545,7 +564,7 @@
       </div>
       <button type="button" class="close-button" data-close="aboutDialog">×</button>
     </div>
-    <p><strong>AidePlanning 17</strong> aide à organiser les interventions, les bénéficiaires, les trajets et les statistiques.</p>
+    <p><strong>AidePlanning 18</strong> aide à organiser les interventions, les bénéficiaires, les trajets et les statistiques.</p>
     <p>L’application fonctionne hors ligne, sans publicité et sans abonnement.</p>
     <p class="helper">Les informations sont enregistrées localement sur l’appareil.</p>
   </div>
@@ -581,15 +600,12 @@
 </dialog>
 <dialog id="whatsNewDialog" class="sheet-dialog">
   <div class="modal-card">
-    <div class="modal-header"><div><p class="section-kicker">Version 17</p><h2>Nouveautés</h2></div><button type="button" class="close-button" data-close="whatsNewDialog" aria-label="Fermer">×</button></div>
+    <div class="modal-header"><div><p class="section-kicker">Version 18</p><h2>Nouveautés</h2></div><button type="button" class="close-button" data-close="whatsNewDialog" aria-label="Fermer">×</button></div>
     <div class="whats-new-list">
-      <article><span aria-hidden="true">✓</span><div><strong>La tournée du jour à l’ouverture</strong><p>Retrouvez la prochaine visite, l’itinéraire et la saisie des heures en fin d’intervention.</p></div></article>
-      <article><span aria-hidden="true">↻</span><div><strong>Modifier des visites récurrentes</strong><p>Choisissez une visite ou cette visite et les suivantes dans une série créée avec cette version.</p></div></article>
-      <article><span aria-hidden="true">✓</span><div><strong>Heures saisies après une visite</strong><p>Une nouvelle visite déjà terminée est proposée comme réalisée. Confirmez d’anciennes visites prévues dans Heures.</p></div></article>
-      <article><span aria-hidden="true">↔</span><div><strong>Kilomètres par intervention</strong><p>Saisissez la distance parcourue. Retrouvez-la dans Heures et dans les relevés.</p></div></article>
-      <article><span aria-hidden="true">◫</span><div><strong>Déplacer et répéter les visites</strong><p>Modifiez la date, dupliquez une visite ou programmez une répétition hebdomadaire.</p></div></article>
-      <article><span aria-hidden="true">≡</span><div><strong>Heures réalisées et relevé mensuel</strong><p>Le statut de chaque visite distingue le planning du travail effectué.</p></div></article>
-      <article><span aria-hidden="true">⇩</span><div><strong>Historique récupérable</strong><p>Archivez les bénéficiaires et restaurez les visites depuis la corbeille.</p></div></article>
+      <article><span aria-hidden="true">▦</span><div><strong>La semaine à portée de main</strong><p>Touchez un jour pour ouvrir sa tournée. Un point indique les jours avec intervention.</p></div></article>
+      <article><span aria-hidden="true">✓</span><div><strong>La fiche du passage</strong><p>Touchez le nom pour lire les consignes, consulter le dernier bilan et cocher les tâches sur place.</p></div></article>
+      <article><span aria-hidden="true">≡</span><div><strong>Un bilan pour la prochaine fois</strong><p>En terminant la visite, vous pouvez noter ce qui sera utile au prochain passage.</p></div></article>
+      <article><span aria-hidden="true">⇩</span><div><strong>Un relevé par bénéficiaire</strong><p>Dans Heures, choisissez une personne pour imprimer ses heures et ses kilomètres du mois.</p></div></article>
     </div>
   </div>
 </dialog>
@@ -604,9 +620,9 @@
 
 <section id="printedReport" class="report-document" aria-hidden="true"></section>
 <div id="toast" class="toast"><span id="toastText" role="status"></span><button id="toastAction" type="button" hidden></button></div>
-<script src="data.js?v=17"></script>
-<script src="workflows.js?v=17"></script>
-<script src="fieldwork.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="data.js?v=18"></script>
+<script src="workflows.js?v=18"></script>
+<script src="fieldwork.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

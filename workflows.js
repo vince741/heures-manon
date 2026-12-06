@@ -31,6 +31,11 @@ function setVisitFields(visit, date, edit) {
   $("visitTravel").value = travelMinutes ? String(travelMinutes) : "";
   $("visitDistance").value = edit && visit.distanceKm != null ? String(visit.distanceKm).replace(".", ",") : "";
   $("visitNote").value = visit?.note || "";
+  const tasks = visit?.tasks || [];
+  $("visitTasks").value = tasks.map(task => task.label).join("\n");
+  $("visitTaskCount").textContent = tasks.length ? `(${tasks.length})` : "";
+  $("visitTaskFields").open = false;
+  $("visitOutcome").value = edit ? visit.outcome || "" : "";
   $("repeatVisit").checked = false;
   $("repeatUntil").value = "";
   $("editVisitActions").hidden = !edit;
@@ -85,6 +90,7 @@ function refreshVisitDraft() {
     draft.status = hasVisitEnded(date, draft) ? "done" : "planned";
     $("visitStatus").value = draft.status;
   }
+  $("visitOutcomeField").hidden = draft.status !== "done";
   $("visitDialogDate").textContent = validDate ? fullDay(new Date(date + "T12:00:00")) : "Intervention";
   const canRepeat = !editingVisitId && draft.status !== "cancelled";
   const repeats = canRepeat && $("repeatVisit").checked;
@@ -141,6 +147,7 @@ function buildVisitChanges(original, draft, dates) {
     const visit = { ...original, ...draft, id: original?.id || uid("visit"), status };
     if (original?.seriesId && !keepingOriginalSlot) delete visit.seriesId;
     if (visit.distanceKm === null || index > 0) delete visit.distanceKm;
+    if (index > 0) delete visit.outcome;
     visits[day] = [...dayVisits, visit];
     inserted.push({ day, visit });
   }
@@ -191,6 +198,14 @@ function saveVisit(event) {
   }
   if (!draft.travel) return fail("Saisissez la durée du trajet en minutes entières, de 0 à 1 439.");
   if (Number.isNaN(draft.distanceKm)) return fail("Saisissez une distance positive ou nulle, avec au plus trois décimales (par ex. 12,5 km).");
+  const labels = $("visitTasks").value.split(/\r?\n/).map(label => label.trim()).filter(Boolean);
+  const previousTasks = new Map((original?.tasks || []).map(task => [task.label, task.done]));
+  if (labels.length || original?.tasks) draft.tasks = labels.map(label => ({ label, done: previousTasks.get(label) || false }));
+  if (new Set(labels).size !== labels.length) return fail("Chaque tâche doit avoir un intitulé différent.");
+  if (draft.status === "done") {
+    const outcome = $("visitOutcome").value.trim();
+    if (outcome || original?.outcome) draft.outcome = outcome;
+  }
 
   const repeats = !original && $("repeatVisit").checked && draft.status !== "cancelled";
   const last = $("repeatUntil").value;
@@ -297,7 +312,8 @@ function exportBackup() {
 }
 
 function renderMonthlyReport() {
-  const month = monthVisits();
+  const personId = $("reportPerson").value;
+  const month = monthVisits().filter(visit => !personId || visit.personId === personId);
   const visits = month.filter(visit => visit.status === "done").sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   const pending = visitsToConfirm(month);
   setVisitNotice("reportPendingHint", pending.length ? `${visitCount(pending.length)} à confirmer dans les statistiques de ce mois.` : "");
@@ -308,7 +324,8 @@ function renderMonthlyReport() {
     ${hideNames ? "" : `<td>${esc(beneficiaryName(person(visit.personId)))}</td>`}
     <td>${visit.start}–${visit.end}</td><td>${fmt(duration(visit.start, visit.end))}</td><td>${fmt(visitTravel(visit))}</td><td>${fmtDistance(visit.distanceKm)}</td>
   </tr>`).join("");
-  $("reportDocument").innerHTML = `<header class="report-header"><strong>AidePlanning</strong><h2>Relevé des heures réalisées</h2><p>${monthLabel()}</p></header>
+  const scope = personId ? (hideNames ? "Relevé individuel" : esc(beneficiaryName(person(personId)))) : "";
+  $("reportDocument").innerHTML = `<header class="report-header"><strong>AidePlanning</strong><h2>Relevé des heures réalisées</h2><p>${monthLabel()}${scope ? " · " + scope : ""}</p></header>
     <dl class="report-totals"><div><dt>Visites réalisées</dt><dd>${totals.doneCount}</dd></div><div><dt>Travail</dt><dd>${fmt(totals.done)}</dd></div><div><dt>Trajets</dt><dd>${fmt(totals.travel)}</dd></div><div><dt>Distance saisie</dt><dd>${fmtDistance(totalDistanceKm(totals))}</dd></div></dl>
     ${rows ? `<div class="report-table-scroll" tabindex="0" role="region" aria-label="Détail des heures et des trajets"><table><thead><tr><th scope="col">Date</th>${hideNames ? "" : '<th scope="col">Bénéficiaire</th>'}<th scope="col">Horaires</th><th scope="col">Travail</th><th scope="col">Trajet</th><th scope="col">Distance</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="helper">Aucune intervention réalisée ce mois-ci.</p>'}`;
 }
@@ -406,11 +423,16 @@ function bindWorkflows() {
   };
   $("confirmPendingVisitsBtn").onclick = confirmPendingVisits;
   $("openReportBtn").onclick = () => {
+    const ids = [...new Set(monthVisits().map(visit => visit.personId))];
+    ids.sort((a, b) => beneficiaryName(person(a)).localeCompare(beneficiaryName(person(b)), "fr"));
+    $("reportPerson").replaceChildren(new Option("Tous les bénéficiaires", ""), ...ids.map(id => new Option(beneficiaryName(person(id)), id)));
+    $("reportPerson").value = "";
     $("reportHideNames").checked = false;
     renderMonthlyReport();
     $("reportDialog").showModal();
   };
   $("reportHideNames").onchange = renderMonthlyReport;
+  $("reportPerson").onchange = renderMonthlyReport;
   $("printReportBtn").onclick = () => {
     $("printedReport").innerHTML = $("reportDocument").innerHTML;
     document.body.classList.add("printing-report");
