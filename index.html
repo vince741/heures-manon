@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <div class="app-shell">
@@ -115,7 +115,7 @@
       <div class="stats-grid">
         <article class="stat-card"><span>Heures réalisées</span><strong id="statWork">0h00</strong></article>
         <article class="stat-card"><span>Heures prévues</span><strong id="statPlanned">0h00</strong></article>
-        <article class="stat-card"><span>Trajets réalisés</span><strong id="statTravel">0h00</strong></article>
+        <article class="stat-card"><span>Trajets réalisés</span><strong id="statTravel">0h00</strong><small class="stat-distance">Distance saisie <b id="statDistance">—</b></small></article>
         <article class="stat-card"><span>Visites réalisées</span><strong id="statVisits">0</strong></article>
         <article class="stat-card"><span>Jours travaillés</span><strong id="statDays">0</strong></article>
         <article class="stat-card"><span>Visites annulées</span><strong id="statCancelled">0</strong></article>
@@ -234,12 +234,9 @@
       </select></label>
       <label class="field"><span>Entrée</span><input id="visitStart" type="time" required></label>
       <label class="field"><span>Sortie</span><input id="visitEnd" type="time" required></label>
+      <label class="field"><span>Durée du trajet</span><input id="visitTravel" type="time" value="00:00"></label>
+      <label class="field"><span>Kilomètres parcourus</span><input id="visitDistance" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex. 12,5"></label>
     </div>
-
-    <label class="field">
-      <span>Durée du trajet avant la visite</span>
-      <input id="visitTravel" type="time" value="00:00">
-    </label>
 
     <label class="field">
       <span>Note</span>
@@ -334,7 +331,7 @@
     <div id="detailContact" class="detail-contact"></div>
     <div class="detail-stats">
       <article><span>Heures réalisées</span><strong id="detailWork"></strong></article>
-      <article><span>Trajets réalisés</span><strong id="detailTravel"></strong></article>
+      <article><span>Trajets réalisés</span><strong id="detailTravel"></strong><span id="detailDistance" hidden></span></article>
       <article><span>Visites réalisées</span><strong id="detailVisits"></strong></article>
     </div>
     <h3>Historique des interventions</h3>
@@ -425,7 +422,7 @@
       </div>
       <button type="button" class="close-button" data-close="dataDialog" aria-label="Fermer">×</button>
     </div>
-    <p class="helper">La sauvegarde JSON contient les fiches bénéficiaires et toutes les interventions, y compris les horaires, les trajets et les notes. Conservez ce fichier dans un endroit privé.</p>
+    <p class="helper">La sauvegarde JSON contient les fiches bénéficiaires et toutes les interventions, y compris les horaires, les trajets, les kilomètres saisis et les notes. Conservez ce fichier dans un endroit privé.</p>
     <p class="helper backup-date" id="lastBackupText"></p>
     <button id="backupBtn" class="primary-button full" type="button">Télécharger la sauvegarde JSON</button>
     <button id="chooseBackupBtn" class="secondary-button full" type="button">Importer une sauvegarde JSON</button>
@@ -504,7 +501,7 @@
       </div>
       <button type="button" class="close-button" data-close="aboutDialog">×</button>
     </div>
-    <p><strong>AidePlanning 14</strong> aide à organiser les interventions, les bénéficiaires, les trajets et les statistiques.</p>
+    <p><strong>AidePlanning 15</strong> aide à organiser les interventions, les bénéficiaires, les trajets et les statistiques.</p>
     <p>L’application fonctionne hors ligne, sans publicité et sans abonnement.</p>
     <p class="helper">Les informations sont enregistrées localement sur l’appareil.</p>
   </div>
@@ -541,8 +538,9 @@
 <dialog id="supportDialog" class="sheet-dialog"><div class="modal-card info-panel centered-panel"><div class="modal-header"><div><p class="section-kicker">SOUTIEN</p><h2>Soutenir le projet</h2></div><button type="button" class="close-button" data-close="supportDialog">×</button></div><div class="large-emoji">☕</div><p>Si AidePlanning vous aide au quotidien, vous pourrez bientôt soutenir son développement.</p><p class="helper">Cette rubrique est prête pour un futur lien PayPal, Ko-fi ou Buy Me a Coffee.</p></div></dialog>
 <dialog id="whatsNewDialog" class="sheet-dialog">
   <div class="modal-card">
-    <div class="modal-header"><div><p class="section-kicker">Version 14</p><h2>Nouveautés</h2></div><button type="button" class="close-button" data-close="whatsNewDialog" aria-label="Fermer">×</button></div>
+    <div class="modal-header"><div><p class="section-kicker">Version 15</p><h2>Nouveautés</h2></div><button type="button" class="close-button" data-close="whatsNewDialog" aria-label="Fermer">×</button></div>
     <div class="whats-new-list">
+      <article><span aria-hidden="true">↔</span><div><strong>Kilomètres par intervention</strong><p>Saisissez la distance parcourue. Retrouvez-la dans les statistiques et les relevés.</p></div></article>
       <article><span aria-hidden="true">◫</span><div><strong>Déplacer et répéter les visites</strong><p>Modifiez la date, dupliquez une visite ou programmez une répétition hebdomadaire.</p></div></article>
       <article><span aria-hidden="true">≡</span><div><strong>Heures réalisées et relevé mensuel</strong><p>Le statut de chaque visite distingue le planning du travail effectué.</p></div></article>
       <article><span aria-hidden="true">⇩</span><div><strong>Historique récupérable</strong><p>Archivez les bénéficiaires et restaurez les visites depuis la corbeille.</p></div></article>
@@ -560,8 +558,8 @@
 
 <section id="printedReport" class="report-document" aria-hidden="true"></section>
 <div id="toast" class="toast"><span id="toastText" role="status"></span><button id="toastAction" type="button" hidden></button></div>
-<script src="data.js?v=14"></script>
-<script src="workflows.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="data.js?v=15"></script>
+<script src="workflows.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

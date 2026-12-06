@@ -1,4 +1,4 @@
-AidePlanning 14
+AidePlanning 15
 
 METTRE À JOUR EN GARDANT SES DONNÉES
 
@@ -10,7 +10,7 @@ METTRE À JOUR EN GARDANT SES DONNÉES
    Incluez data.js et workflows.js. Validez dans la branche déjà publiée.
 3. Ouvrez l’application à son adresse habituelle avec Internet. Fermez-la
    complètement et rouvrez-la pour actualiser le cache hors ligne.
-   Plus → À propos doit afficher AidePlanning 14.
+   Plus → À propos doit afficher AidePlanning 15.
 4. Vérifiez quelques fiches, horaires et notes ainsi que le total d’un mois
    passé. Sur le même appareil et dans la même installation, les données
    locales existantes sont reprises à l’ouverture.
@@ -42,6 +42,10 @@ GESTION DES VISITES
 - Les alertes signalent les chevauchements entre interventions prévues ou
   réalisées, y compris lorsque la première se termine après minuit.
   Ouvrez le détail de la journée pour voir les visites concernées.
+- Dans chaque intervention, Kilomètres parcourus est facultatif. Saisissez
+  par exemple 12,5. Le champ reste vide sur les anciennes visites, les
+  duplications et les occurrences suivantes d’une série. Une distance
+  déjà renseignée est conservée lorsque la visite est déplacée.
 
 HEURES RÉALISÉES ET RELEVÉ MENSUEL
 
@@ -51,13 +55,16 @@ HEURES RÉALISÉES ET RELEVÉ MENSUEL
   l’heure de fin est passée est classée Réalisée par défaut. Les autres
   passent en Prévue. Vous pouvez corriger ces statuts visite par visite.
 - Dans Statistiques, choisissez le mois puis ouvrez Relevé mensuel. Vous
-  pouvez masquer les noms. Le relevé inclut les horaires et les totaux
-  réalisés. Les notes, adresses et téléphones restent dans l’application.
+  pouvez masquer les noms. Le relevé inclut les horaires, les totaux
+  réalisés et les distances renseignées pour ces interventions. Un tiret
+  indique qu’aucune distance n’a été saisie. Les notes, adresses et
+  téléphones restent dans l’application.
   Choisissez Imprimer ou enregistrer en PDF, puis utilisez l’option PDF
   du menu d’impression de votre appareil.
-- Le CSV contient les créneaux du mois et leur statut. Les colonnes Temps
-  travaillé et Temps de trajet sont renseignées pour les visites réalisées.
-  Pour transférer les fiches et l’historique complet, utilisez le JSON.
+- Le CSV contient les créneaux du mois, leur statut et les kilomètres
+  saisis. Les colonnes Temps travaillé et Temps de trajet sont renseignées
+  pour les visites réalisées. Pour transférer les fiches et l’historique
+  complet, utilisez le JSON.
 
 RÉCUPÉRATION ET SAUVEGARDE
 

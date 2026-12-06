@@ -19,6 +19,9 @@ const dateKey=planningDateKey;
 const uid=p=>`${p}_${globalThis.crypto?.randomUUID?.()||`${Date.now()}_${Math.random().toString(36).slice(2)}`}`;
 const person=id=>db.people.find(p=>p.id===id);
 const fmt=m=>`${Math.floor(m/60)}h${pad(m%60)}`;
+const distanceFormat=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:3});
+const fmtDistance=km=>km==null?"—":`${distanceFormat.format(km)}\u00a0km`;
+const totalDistanceKm=totals=>totals.distanceCount?totals.distanceMeters/1000:null;
 const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fullDay=d=>d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
 const visitCount=count=>`${count} visite${count>1?"s":""}`;
@@ -65,6 +68,7 @@ function toast(message,action){
 function monthPrefix(){return `${currentMonth.getFullYear()}-${pad(currentMonth.getMonth()+1)}-`}
 function monthVisits(){return Object.entries(db.visits).filter(([d])=>d.startsWith(monthPrefix())).flatMap(([date,v])=>v.map(x=>({...x,date})))}
 function visitTravel(v){return parseTime(v.travel||"00:00")}
+function travelLabel(visit){return fmt(visitTravel(visit))+(visit.distanceKm==null?"":` · ${fmtDistance(visit.distanceKm)}`)}
 function orderedVisits(date){return [...(db.visits[date]||[])].sort((a,b)=>a.start.localeCompare(b.start))}
 function rememberRecentPerson(id){
   recentPeople=[id,...recentPeople.filter(x=>x!==id)].slice(0,6);
@@ -194,7 +198,7 @@ function renderDay(){
   if(!visits.length){list.innerHTML='<div class="empty-state">Aucune intervention pour cette journée.</div>';return}
   visits.forEach(v=>{
     const p=person(v.personId),b=document.createElement("button");b.className="visit-card";b.dataset.color=colorOf(p);
-    b.innerHTML=`<div><h3>${esc(beneficiaryName(p))}</h3><div class="visit-time">${v.start} – ${v.end}</div>${v.note?`<div class="visit-note">${esc(v.note)}</div>`:""}</div><div class="visit-side">${statusBadge(v)}<strong>${fmt(duration(v.start,v.end))}</strong><small>Trajet ${fmt(visitTravel(v))}</small></div>`;
+    b.innerHTML=`<div><h3>${esc(beneficiaryName(p))}</h3><div class="visit-time">${v.start} – ${v.end}</div>${v.note?`<div class="visit-note">${esc(v.note)}</div>`:""}</div><div class="visit-side">${statusBadge(v)}<strong>${fmt(duration(v.start,v.end))}</strong><small>Trajet ${travelLabel(v)}</small></div>`;
     b.onclick=()=>openVisit(v.id);list.appendChild(b);
   });
 }
@@ -218,6 +222,7 @@ function renderStats(){
   $("statWork").textContent=fmt(summary.done);
   $("statPlanned").textContent=fmt(summary.planned);
   $("statTravel").textContent=fmt(summary.travel);
+  $("statDistance").textContent=fmtDistance(totalDistanceKm(summary));
   $("statVisits").textContent=summary.doneCount;
   $("statCancelled").textContent=summary.cancelledCount;
   $("statDays").textContent=new Set(done.map(v=>v.date)).size;
@@ -268,7 +273,9 @@ function openPersonDetail(id){
   $("detailContact").innerHTML=`${p.address?`<div>📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}" target="_blank">${esc(p.address)}</a></div>`:""}${p.phone?`<div>📞 <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a></div>`:""}${p.notes?`<div>📝 ${esc(p.notes)}</div>`:""}`;
   const summary=visitTotals(all);
   $("detailWork").textContent=fmt(summary.done);$("detailTravel").textContent=fmt(summary.travel);$("detailVisits").textContent=summary.doneCount;
-  $("detailHistory").innerHTML=all.map(v=>`<div class="history-item"><div class="row"><strong>${new Date(v.date+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})}</strong>${statusBadge(v)}</div><div>${v.start} → ${v.end} · trajet ${fmt(visitTravel(v))}</div>${v.note?`<div class="visit-note">${esc(v.note)}</div>`:""}</div>`).join("")||'<div class="empty-state">Aucune intervention.</div>';
+  $("detailDistance").textContent=fmtDistance(totalDistanceKm(summary));
+  $("detailDistance").hidden=!summary.distanceCount;
+  $("detailHistory").innerHTML=all.map(v=>`<div class="history-item"><div class="row"><strong>${new Date(v.date+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})}</strong>${statusBadge(v)}</div><div>${v.start} → ${v.end} · trajet ${travelLabel(v)}</div>${v.note?`<div class="visit-note">${esc(v.note)}</div>`:""}</div>`).join("")||'<div class="empty-state">Aucune intervention.</div>';
   $("personDetailDialog").showModal();
 }
 function showPage(id){
@@ -369,11 +376,12 @@ function download(content,name,type){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $("exportCsvBtn").onclick=()=>{
-  const rows=[["Date","Bénéficiaire","Entrée","Sortie","Temps travaillé","Temps de trajet","Note","Statut","Durée du créneau"]];
+  const rows=[["Date","Bénéficiaire","Entrée","Sortie","Temps travaillé","Temps de trajet","Note","Statut","Durée du créneau","Kilomètres saisis"]];
   monthVisits().sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)).forEach(visit=>{
     const done=visit.status==="done",length=fmt(duration(visit.start,visit.end));
     const textCell=value=>/^[\s\uFEFF]*[=+@-]/.test(value)?`'${value}`:value;
-    rows.push([visit.date,textCell(person(visit.personId)?.name||""),visit.start,visit.end,done?length:"",done?fmt(visitTravel(visit)):"",textCell(visit.note||""),statusLabel(visit),length]);
+    const distance=visit.distanceKm==null?"":String(visit.distanceKm).replace(".",",");
+    rows.push([visit.date,textCell(person(visit.personId)?.name||""),visit.start,visit.end,done?length:"",done?fmt(visitTravel(visit)):"",textCell(visit.note||""),statusLabel(visit),length,distance]);
   });
   download("\ufeff"+rows.map(row=>row.map(cell=>`"${String(cell).replaceAll('"','""')}"`).join(";")).join("\n"),`aideplanning-${currentMonth.getFullYear()}-${pad(currentMonth.getMonth()+1)}.csv`,"text/csv;charset=utf-8");
 };
@@ -470,7 +478,7 @@ refreshImportPreview();
 const FEEDBACK_ENDPOINT="https://script.google.com/macros/s/AKfycbzE9UqtjOEAfOv7DEW3uQ3hboZbz6fQYC9UxOqEXeJiR5iRFtAcy-7Tk5OiM9iBJtTZXA/exec";
 const FEEDBACK_QUEUE_KEY="aideplanning_feedback_queue_v12";
 const FEEDBACK_HISTORY_KEY="aideplanning_feedback_history_v12";
-const APP_VERSION="14";
+const APP_VERSION="15";
 const feedbackConfigs={
   review:{type:"❤️ Avis",title:"Donner mon avis",emoji:"♥",intro:"Merci d’utiliser AidePlanning. Votre avis aide à améliorer l’application.",rating:true},
   bug:{type:"🐞 Bug",title:"Signaler un bug",emoji:"🐞",intro:"Décrivez précisément le problème rencontré afin qu’il puisse être corrigé.",rating:false},

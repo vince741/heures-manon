@@ -46,7 +46,22 @@ function isPlanningVisit(visit) {
   return isRecord(visit) && isId(visit.id) && isId(visit.personId) &&
     isTime(visit.start) && isTime(visit.end) &&
     (visit.travel == null || visit.travel === "" || isTime(visit.travel)) &&
+    (visit.distanceKm == null || isVisitDistance(visit.distanceKm)) &&
     optionalText(visit.note) && (visit.status == null || Object.hasOwn(VISIT_STATUS, visit.status));
+}
+
+function isVisitDistance(value) {
+  if (typeof value !== "number" || value < 0) return false;
+  const meters = Math.round(value * 1000);
+  return Number.isSafeInteger(meters) && meters / 1000 === value;
+}
+
+function parseVisitDistance(text) {
+  const value = text.trim();
+  if (!value) return null;
+  if (!/^\d+(?:[,.]\d{1,3})?$/.test(value)) return NaN;
+  const distance = Number(value.replace(",", "."));
+  return isVisitDistance(distance) ? distance : NaN;
 }
 
 function parsePlanningBackup(text) {
@@ -177,7 +192,7 @@ function conflictsOnDate(visitsByDate, date) {
 }
 
 function visitTotals(visits) {
-  const totals = { planned: 0, done: 0, travel: 0, plannedCount: 0, doneCount: 0, cancelledCount: 0 };
+  const totals = { planned: 0, done: 0, travel: 0, plannedCount: 0, doneCount: 0, cancelledCount: 0, distanceMeters: 0, distanceCount: 0 };
   for (const visit of visits) {
     if (visit.status === "cancelled") totals.cancelledCount++;
     else if (visit.status === "planned") {
@@ -187,6 +202,10 @@ function visitTotals(visits) {
       totals.done += duration(visit.start, visit.end);
       totals.travel += parseTime(visit.travel);
       totals.doneCount++;
+      if (visit.distanceKm != null) {
+        totals.distanceMeters += Math.round(visit.distanceKm * 1000);
+        totals.distanceCount++;
+      }
     }
   }
   return totals;

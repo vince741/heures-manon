@@ -26,6 +26,7 @@ function setVisitFields(visit, date, edit) {
   $("visitStart").value = visit?.start || "08:00";
   $("visitEnd").value = visit?.end || "09:00";
   $("visitTravel").value = visit?.travel || "00:00";
+  $("visitDistance").value = edit && visit.distanceKm != null ? String(visit.distanceKm).replace(".", ",") : "";
   $("visitNote").value = visit?.note || "";
   $("repeatVisit").checked = false;
   $("repeatUntil").value = "";
@@ -48,6 +49,7 @@ function visitDraft() {
     start: $("visitStart").value,
     end: $("visitEnd").value,
     travel: $("visitTravel").value || "00:00",
+    distanceKm: parseVisitDistance($("visitDistance").value),
     note: $("visitNote").value.trim(),
     status: $("visitStatus").value
   };
@@ -106,6 +108,7 @@ function saveVisit(event) {
   if (!isPlanningDate(date) || !isTime(draft.start) || !isTime(draft.end) || !isTime(draft.travel) || !duration(draft.start, draft.end)) {
     return fail("Vérifiez la date et les horaires de la visite.");
   }
+  if (Number.isNaN(draft.distanceKm)) return fail("Saisissez une distance positive ou nulle, avec au plus trois décimales (par ex. 12,5 km).");
 
   const repeats = !original && $("repeatVisit").checked && draft.status !== "cancelled";
   const last = $("repeatUntil").value;
@@ -129,6 +132,7 @@ function saveVisit(event) {
       continue;
     }
     const visit = { ...original, ...draft, id: original?.id || uid("visit"), status };
+    if (visit.distanceKm === null || index > 0) delete visit.distanceKm;
     visits[day] = [...dayVisits, visit];
     inserted.push({ day, visit });
   }
@@ -229,11 +233,11 @@ function renderMonthlyReport() {
   const rows = visits.map(visit => `<tr>
     <td>${visitIsoLabel(visit.date, { day: "2-digit", month: "2-digit" })}</td>
     ${hideNames ? "" : `<td>${esc(beneficiaryName(person(visit.personId)))}</td>`}
-    <td>${visit.start}–${visit.end}</td><td>${fmt(duration(visit.start, visit.end))}</td><td>${fmt(visitTravel(visit))}</td>
+    <td>${visit.start}–${visit.end}</td><td>${fmt(duration(visit.start, visit.end))}</td><td>${fmt(visitTravel(visit))}</td><td>${fmtDistance(visit.distanceKm)}</td>
   </tr>`).join("");
   $("reportDocument").innerHTML = `<header class="report-header"><strong>AidePlanning</strong><h2>Relevé des heures réalisées</h2><p>${currentMonth.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</p></header>
-    <dl class="report-totals"><div><dt>Visites réalisées</dt><dd>${totals.doneCount}</dd></div><div><dt>Travail</dt><dd>${fmt(totals.done)}</dd></div><div><dt>Trajets</dt><dd>${fmt(totals.travel)}</dd></div></dl>
-    ${rows ? `<div class="report-table-scroll" tabindex="0" role="region" aria-label="Détail des heures"><table><thead><tr><th scope="col">Date</th>${hideNames ? "" : '<th scope="col">Bénéficiaire</th>'}<th scope="col">Horaires</th><th scope="col">Travail</th><th scope="col">Trajet</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="helper">Aucune intervention réalisée ce mois-ci.</p>'}`;
+    <dl class="report-totals"><div><dt>Visites réalisées</dt><dd>${totals.doneCount}</dd></div><div><dt>Travail</dt><dd>${fmt(totals.done)}</dd></div><div><dt>Trajets</dt><dd>${fmt(totals.travel)}</dd></div><div><dt>Distance saisie</dt><dd>${fmtDistance(totalDistanceKm(totals))}</dd></div></dl>
+    ${rows ? `<div class="report-table-scroll" tabindex="0" role="region" aria-label="Détail des heures et des trajets"><table><thead><tr><th scope="col">Date</th>${hideNames ? "" : '<th scope="col">Bénéficiaire</th>'}<th scope="col">Horaires</th><th scope="col">Travail</th><th scope="col">Trajet</th><th scope="col">Distance</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="helper">Aucune intervention réalisée ce mois-ci.</p>'}`;
 }
 
 function bindWorkflows() {
@@ -241,6 +245,7 @@ function bindWorkflows() {
   ["visitDate", "visitStart", "visitEnd", "visitStatus", "repeatVisit", "repeatUntil"].forEach(id => {
     $(id).oninput = () => { setVisitNotice("visitError", ""); refreshVisitDraft(); };
   });
+  $("visitDistance").oninput = () => setVisitNotice("visitError", "");
   $("duplicateVisitBtn").onclick = duplicateVisit;
   $("deleteVisitBtn").onclick = moveVisitToTrash;
   $("archivePersonBtn").onclick = toggleArchivePerson;
