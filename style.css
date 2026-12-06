@@ -229,6 +229,19 @@ input[type="time"]{width:100%;min-width:0;max-width:100%;display:block;-webkit-a
 .people-tools .planning-view-switch{width:max-content;max-width:100%}
 .stats-heading{flex-wrap:wrap}
 #statsTitle::first-letter{text-transform:uppercase}
+.stats-pending{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface-soft)}
+.stats-pending h3{margin:0 0 3px}
+.stats-pending .mini-button{min-height:44px;background:var(--surface);border:1px solid var(--border)}
+.pending-review .modal-header+.helper{margin-top:10px}
+.pending-review .repeat-toggle{margin-block:8px}
+.pending-visits-list{display:grid;gap:6px;max-height:min(45vh,380px);overflow:auto}
+.pending-visit-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px;padding:8px 10px;background:var(--surface-soft);border-radius:9px;cursor:pointer}
+.pending-visit-row input{width:19px;height:19px;margin:0;accent-color:var(--action-bg)}
+.pending-visit-row strong{display:block;overflow-wrap:anywhere}
+.pending-visit-row small{display:block;color:var(--muted);font-size:.875rem}
+.pending-selection{margin-top:10px}
+.visit-status-hint{margin-top:7px;font-size:.875rem}
+.report-dialog #reportPendingHint{margin:0 0 10px}
 .backup-reminder{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;padding:10px 13px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--muted);font-size:.875rem}
 .backup-reminder>div{display:flex;flex-wrap:wrap;gap:5px;flex:none}
 .quiet-button{border:0;background:transparent;color:var(--accent-text);padding:9px 8px;border-radius:8px;font-weight:650}
@@ -330,6 +343,7 @@ html[data-mode="dark"] [data-color]{--visit-bg:var(--badge-dark);--visit-text:va
   .period-summary dt{font-size:.8125rem}
   .backup-reminder{align-items:start;flex-direction:column}
   .report-totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats-pending{align-items:start;flex-direction:column}
 }
 
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}

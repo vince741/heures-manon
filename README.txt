@@ -1,4 +1,4 @@
-AidePlanning 15
+AidePlanning 16
 
 METTRE À JOUR EN GARDANT SES DONNÉES
 
@@ -10,7 +10,7 @@ METTRE À JOUR EN GARDANT SES DONNÉES
    Incluez data.js et workflows.js. Validez dans la branche déjà publiée.
 3. Ouvrez l’application à son adresse habituelle avec Internet. Fermez-la
    complètement et rouvrez-la pour actualiser le cache hors ligne.
-   Plus → À propos doit afficher AidePlanning 15.
+   Plus → À propos doit afficher AidePlanning 16.
 4. Vérifiez quelques fiches, horaires et notes ainsi que le total d’un mois
    passé. Sur le même appareil et dans la même installation, les données
    locales existantes sont reprises à l’ouverture.
@@ -51,6 +51,13 @@ HEURES RÉALISÉES ET RELEVÉ MENSUEL
 
 - Chaque visite a un statut Prévue, Réalisée ou Annulée. Seules les visites
   réalisées alimentent les heures travaillées et les trajets réalisés.
+- Quand vous créez une visite dont l’horaire de fin est passé, le formulaire
+  propose Réalisée. Une visite à venir est proposée comme Prévue. Vous
+  pouvez modifier le statut proposé avant d’enregistrer.
+- Pour retrouver des heures déjà saisies, choisissez leur mois dans
+  Statistiques. Ouvrez Visites passées à confirmer → Vérifier les visites.
+  Cochez uniquement les visites effectuées, puis choisissez Marquer comme
+  réalisées. Les horaires, trajets, kilomètres et notes sont conservés.
 - À la mise à jour ou à l’import d’un ancien fichier, une visite dont
   l’heure de fin est passée est classée Réalisée par défaut. Les autres
   passent en Prévue. Vous pouvez corriger ces statuts visite par visite.

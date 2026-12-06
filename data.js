@@ -31,9 +31,9 @@ function visitInterval(date, visit) {
   return { start, end: start + duration(visit.start, visit.end) };
 }
 
-function visitStatusForLegacy(date, visit, now) {
+function hasVisitEnded(date, visit, now = new Date()) {
   const currentMinute = dayTime(planningDateKey(now)) / 60000 + now.getHours() * 60 + now.getMinutes();
-  return visitInterval(date, visit).end <= currentMinute ? "done" : "planned";
+  return visitInterval(date, visit).end <= currentMinute;
 }
 
 function isPlanningDate(date) {
@@ -129,7 +129,7 @@ function assignBeneficiaryColors(data) {
 }
 
 function preparePlanningData(data, now = new Date()) {
-  const prepareVisit = (date, visit) => visit.status ? visit : { ...visit, status: visitStatusForLegacy(date, visit, now) };
+  const prepareVisit = (date, visit) => visit.status ? visit : { ...visit, status: hasVisitEnded(date, visit, now) ? "done" : "planned" };
   const visits = Object.fromEntries(Object.entries(data.visits).map(([date, day]) => [date, day.map(visit => prepareVisit(date, visit))]));
   const trash = (data.trash || []).map(entry => ({ ...entry, visit: prepareVisit(entry.date, entry.visit) }));
   return { ...assignBeneficiaryColors(data), visits, trash };
@@ -209,4 +209,8 @@ function visitTotals(visits) {
     }
   }
   return totals;
+}
+
+function visitsToConfirm(visits, now = new Date()) {
+  return visits.filter(visit => visit.status === "planned" && hasVisitEnded(visit.date, visit, now));
 }

@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <div class="app-shell">
@@ -108,18 +108,22 @@
             <button id="prevStatsMonth" class="icon-button" type="button" aria-label="Mois précédent">‹</button>
             <button id="nextStatsMonth" class="icon-button" type="button" aria-label="Mois suivant">›</button>
           </div>
-          <div><p class="section-kicker">Statistiques</p><h2 id="statsTitle" aria-live="polite"></h2></div>
+          <div><p class="section-kicker">Statistiques</p><h2 id="statsTitle" tabindex="-1" aria-live="polite"></h2></div>
         </div>
         <button id="openReportBtn" class="primary-button compact" type="button">Relevé mensuel</button>
       </div>
       <div class="stats-grid">
         <article class="stat-card"><span>Heures réalisées</span><strong id="statWork">0h00</strong></article>
-        <article class="stat-card"><span>Heures prévues</span><strong id="statPlanned">0h00</strong></article>
+        <article class="stat-card"><span>Heures à venir</span><strong id="statPlanned">0h00</strong></article>
         <article class="stat-card"><span>Trajets réalisés</span><strong id="statTravel">0h00</strong><small class="stat-distance">Distance saisie <b id="statDistance">—</b></small></article>
         <article class="stat-card"><span>Visites réalisées</span><strong id="statVisits">0</strong></article>
         <article class="stat-card"><span>Jours travaillés</span><strong id="statDays">0</strong></article>
         <article class="stat-card"><span>Visites annulées</span><strong id="statCancelled">0</strong></article>
       </div>
+      <section id="statsPending" class="panel stats-pending" aria-labelledby="statsPendingTitle" hidden>
+        <div><h3 id="statsPendingTitle">Visites passées à confirmer</h3><p id="statsPendingSummary" class="helper"></p></div>
+        <button id="openPendingVisitsBtn" class="mini-button" type="button">Vérifier les visites</button>
+      </section>
       <section class="panel">
         <h3>Heures réalisées par semaine</h3>
         <div id="weekStats"></div>
@@ -186,7 +190,7 @@
         <button class="settings-row" data-open-feedback="contact"><span class="settings-icon">✉</span><span class="settings-copy"><strong>Contacter le développeur</strong><small>Envoyer une question ou demander un rappel</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-settings="feedbackHistoryDialog"><span class="settings-icon">↻</span><span class="settings-copy"><strong>Historique des envois</strong><small>Consulter les retours envoyés ou en attente</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-settings="supportDialog"><span class="settings-icon">☕</span><span class="settings-copy"><strong>Soutenir le projet</strong><small>Rubrique prête pour un futur lien</small></span><span class="settings-chevron">›</span></button>
-        <button class="settings-row" data-open-settings="whatsNewDialog"><span class="settings-icon">★</span><span class="settings-copy"><strong>Nouveautés</strong><small>Découvrir la version 13</small></span><span class="settings-chevron">›</span></button>
+        <button class="settings-row" data-open-settings="whatsNewDialog"><span class="settings-icon">★</span><span class="settings-copy"><strong>Nouveautés</strong><small>Découvrir la version 16</small></span><span class="settings-chevron">›</span></button>
         <button class="settings-row" data-open-settings="aboutDialog">
           <span class="settings-icon">i</span>
           <span class="settings-copy">
@@ -229,7 +233,7 @@
 
     <div class="visit-form-grid">
       <label class="field"><span>Date</span><input id="visitDate" type="date" required></label>
-      <label class="field"><span>Statut</span><select id="visitStatus" class="form-select">
+      <label class="field"><span>Statut</span><select id="visitStatus" class="form-select" aria-describedby="visitStatusHint">
         <option value="planned">Prévue</option><option value="done">Réalisée</option><option value="cancelled">Annulée</option>
       </select></label>
       <label class="field"><span>Entrée</span><input id="visitStart" type="time" required></label>
@@ -237,6 +241,7 @@
       <label class="field"><span>Durée du trajet</span><input id="visitTravel" type="time" value="00:00"></label>
       <label class="field"><span>Kilomètres parcourus</span><input id="visitDistance" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex. 12,5"></label>
     </div>
+    <p id="visitStatusHint" class="helper visit-status-hint">Les visites réalisées alimentent les heures travaillées.</p>
 
     <label class="field">
       <span>Note</span>
@@ -457,9 +462,25 @@
   <div class="modal-card">
     <div class="modal-header report-controls"><h2 id="reportTitle">Relevé mensuel</h2><button type="button" class="close-button" data-close="reportDialog" aria-label="Fermer">×</button></div>
     <label class="repeat-toggle report-controls"><input type="checkbox" id="reportHideNames"> Masquer les noms des bénéficiaires</label>
+    <p id="reportPendingHint" class="warning-box report-controls" hidden></p>
     <article id="reportDocument" class="report-document" aria-label="Relevé des heures réalisées"></article>
     <button id="printReportBtn" class="primary-button full report-controls" type="button">Imprimer ou enregistrer en PDF</button>
     <p class="helper report-controls report-hint">Choisissez l’option PDF dans le menu d’impression de l’appareil.</p>
+  </div>
+</dialog>
+
+<dialog id="pendingVisitsDialog" class="sheet-dialog settings-dialog" aria-labelledby="pendingVisitsTitle">
+  <div class="modal-card pending-review">
+    <div class="modal-header">
+      <div><p id="pendingReviewMonth" class="section-kicker"></p><h2 id="pendingVisitsTitle">Visites passées à confirmer</h2></div>
+      <button type="button" class="close-button" data-close="pendingVisitsDialog" aria-label="Fermer">×</button>
+    </div>
+    <p class="helper">Cochez les visites effectuées pour les ajouter aux heures réalisées.</p>
+    <label class="repeat-toggle"><input id="selectPendingVisits" type="checkbox"> Tout sélectionner</label>
+    <div id="pendingVisitsList" class="pending-visits-list"></div>
+    <p id="pendingSelectionSummary" class="helper pending-selection" aria-live="polite"></p>
+    <p id="pendingReviewError" class="import-message error" role="alert" hidden></p>
+    <button id="confirmPendingVisitsBtn" class="primary-button full" type="button" disabled>Marquer comme réalisées</button>
   </div>
 </dialog>
 
@@ -501,7 +522,7 @@
       </div>
       <button type="button" class="close-button" data-close="aboutDialog">×</button>
     </div>
-    <p><strong>AidePlanning 15</strong> aide à organiser les interventions, les bénéficiaires, les trajets et les statistiques.</p>
+    <p><strong>AidePlanning 16</strong> aide à organiser les interventions, les bénéficiaires, les trajets et les statistiques.</p>
     <p>L’application fonctionne hors ligne, sans publicité et sans abonnement.</p>
     <p class="helper">Les informations sont enregistrées localement sur l’appareil.</p>
   </div>
@@ -538,8 +559,9 @@
 <dialog id="supportDialog" class="sheet-dialog"><div class="modal-card info-panel centered-panel"><div class="modal-header"><div><p class="section-kicker">SOUTIEN</p><h2>Soutenir le projet</h2></div><button type="button" class="close-button" data-close="supportDialog">×</button></div><div class="large-emoji">☕</div><p>Si AidePlanning vous aide au quotidien, vous pourrez bientôt soutenir son développement.</p><p class="helper">Cette rubrique est prête pour un futur lien PayPal, Ko-fi ou Buy Me a Coffee.</p></div></dialog>
 <dialog id="whatsNewDialog" class="sheet-dialog">
   <div class="modal-card">
-    <div class="modal-header"><div><p class="section-kicker">Version 15</p><h2>Nouveautés</h2></div><button type="button" class="close-button" data-close="whatsNewDialog" aria-label="Fermer">×</button></div>
+    <div class="modal-header"><div><p class="section-kicker">Version 16</p><h2>Nouveautés</h2></div><button type="button" class="close-button" data-close="whatsNewDialog" aria-label="Fermer">×</button></div>
     <div class="whats-new-list">
+      <article><span aria-hidden="true">✓</span><div><strong>Heures saisies après une visite</strong><p>Une nouvelle visite déjà terminée est proposée comme réalisée. Confirmez d’anciennes visites prévues depuis les statistiques.</p></div></article>
       <article><span aria-hidden="true">↔</span><div><strong>Kilomètres par intervention</strong><p>Saisissez la distance parcourue. Retrouvez-la dans les statistiques et les relevés.</p></div></article>
       <article><span aria-hidden="true">◫</span><div><strong>Déplacer et répéter les visites</strong><p>Modifiez la date, dupliquez une visite ou programmez une répétition hebdomadaire.</p></div></article>
       <article><span aria-hidden="true">≡</span><div><strong>Heures réalisées et relevé mensuel</strong><p>Le statut de chaque visite distingue le planning du travail effectué.</p></div></article>
@@ -558,8 +580,8 @@
 
 <section id="printedReport" class="report-document" aria-hidden="true"></section>
 <div id="toast" class="toast"><span id="toastText" role="status"></span><button id="toastAction" type="button" hidden></button></div>
-<script src="data.js?v=15"></script>
-<script src="workflows.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="data.js?v=16"></script>
+<script src="workflows.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

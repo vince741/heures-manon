@@ -2,6 +2,7 @@ const BACKUP_DATE_KEY = "aideplanning_last_backup";
 const BACKUP_SNOOZE_KEY = "aideplanning_backup_snoozed_until";
 let editingVisitDate = null;
 let showArchivedPeople = false;
+let automaticVisitStatus = false;
 
 function setVisitNotice(id, message) {
   const notice = $(id);
@@ -20,6 +21,7 @@ function statusBadge(visit) {
 function setVisitFields(visit, date, edit) {
   editingVisitId = edit ? visit.id : null;
   editingVisitDate = edit ? date : null;
+  automaticVisitStatus = !visit;
   $("visitDialogTitle").textContent = edit ? "Modifier l’intervention" : visit ? "Dupliquer l’intervention" : "Ajouter une intervention";
   $("visitDate").value = date;
   $("visitStatus").value = edit ? visit.status : "planned";
@@ -71,6 +73,11 @@ function refreshVisitDraft() {
   const date = $("visitDate").value;
   const draft = visitDraft();
   const validDate = isPlanningDate(date);
+  const validTimes = isTime(draft.start) && isTime(draft.end) && duration(draft.start, draft.end) > 0;
+  if (automaticVisitStatus && validDate && validTimes) {
+    draft.status = hasVisitEnded(date, draft) ? "done" : "planned";
+    $("visitStatus").value = draft.status;
+  }
   $("visitDialogDate").textContent = validDate ? fullDay(new Date(date + "T12:00:00")) : "Intervention";
   const canRepeat = !editingVisitId && draft.status !== "cancelled";
   const repeats = canRepeat && $("repeatVisit").checked;
@@ -85,8 +92,9 @@ function refreshVisitDraft() {
       ? `${visitCount(extra + 1)} au total. Les suivantes seront enregistrées comme prévues.`
       : "Choisissez une date qui inclut au moins une semaine de plus.";
   }
-  const count = validDate && isTime(draft.start) && isTime(draft.end) ? visitDraftConflictCount(date, draft) : 0;
+  const count = validDate && validTimes ? visitDraftConflictCount(date, draft) : 0;
   setVisitNotice("visitConflict", count ? `Cet horaire chevauche ${visitCount(count)}.` : "");
+  return draft;
 }
 
 function removeVisitFromDay(visits, date, id) {
@@ -98,7 +106,7 @@ function removeVisitFromDay(visits, date, id) {
 function saveVisit(event) {
   event.preventDefault();
   const date = $("visitDate").value;
-  const draft = visitDraft();
+  const draft = refreshVisitDraft();
   const original = db.visits[editingVisitDate]?.find(visit => visit.id === editingVisitId);
   const beneficiary = person(draft.personId);
   const fail = message => setVisitNotice("visitError", message);
@@ -227,7 +235,10 @@ function exportBackup() {
 }
 
 function renderMonthlyReport() {
-  const visits = monthVisits().filter(visit => visit.status === "done").sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  const month = monthVisits();
+  const visits = month.filter(visit => visit.status === "done").sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  const pending = visitsToConfirm(month);
+  setVisitNotice("reportPendingHint", pending.length ? `${visitCount(pending.length)} à confirmer dans les statistiques de ce mois.` : "");
   const totals = visitTotals(visits);
   const hideNames = $("reportHideNames").checked;
   const rows = visits.map(visit => `<tr>
@@ -235,16 +246,69 @@ function renderMonthlyReport() {
     ${hideNames ? "" : `<td>${esc(beneficiaryName(person(visit.personId)))}</td>`}
     <td>${visit.start}–${visit.end}</td><td>${fmt(duration(visit.start, visit.end))}</td><td>${fmt(visitTravel(visit))}</td><td>${fmtDistance(visit.distanceKm)}</td>
   </tr>`).join("");
-  $("reportDocument").innerHTML = `<header class="report-header"><strong>AidePlanning</strong><h2>Relevé des heures réalisées</h2><p>${currentMonth.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</p></header>
+  $("reportDocument").innerHTML = `<header class="report-header"><strong>AidePlanning</strong><h2>Relevé des heures réalisées</h2><p>${monthLabel()}</p></header>
     <dl class="report-totals"><div><dt>Visites réalisées</dt><dd>${totals.doneCount}</dd></div><div><dt>Travail</dt><dd>${fmt(totals.done)}</dd></div><div><dt>Trajets</dt><dd>${fmt(totals.travel)}</dd></div><div><dt>Distance saisie</dt><dd>${fmtDistance(totalDistanceKm(totals))}</dd></div></dl>
     ${rows ? `<div class="report-table-scroll" tabindex="0" role="region" aria-label="Détail des heures et des trajets"><table><thead><tr><th scope="col">Date</th>${hideNames ? "" : '<th scope="col">Bénéficiaire</th>'}<th scope="col">Horaires</th><th scope="col">Travail</th><th scope="col">Trajet</th><th scope="col">Distance</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="helper">Aucune intervention réalisée ce mois-ci.</p>'}`;
 }
 
+function pendingReviewInputs() {
+  return Array.from($("pendingVisitsList").querySelectorAll('input[type="checkbox"]'));
+}
+
+function updatePendingSelection() {
+  const inputs = pendingReviewInputs();
+  const selected = inputs.filter(input => input.checked);
+  const selectAll = $("selectPendingVisits");
+  selectAll.checked = inputs.length > 0 && selected.length === inputs.length;
+  selectAll.indeterminate = selected.length > 0 && selected.length < inputs.length;
+  $("confirmPendingVisitsBtn").disabled = selected.length === 0;
+  $("pendingSelectionSummary").textContent = selected.length
+    ? `${visitCount(selected.length)} · ${fmt(selected.reduce((total, input) => total + Number(input.dataset.minutes), 0))}`
+    : "Sélectionnez les visites effectuées.";
+}
+
+function openPendingReview() {
+  const pending = visitsToConfirm(monthVisits()).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  if (!pending.length) return renderStats();
+  $("pendingReviewMonth").textContent = monthLabel();
+  $("pendingVisitsList").innerHTML = pending.map(visit => `
+    <label class="pending-visit-row">
+      <input type="checkbox" value="${esc(visit.id)}" data-minutes="${duration(visit.start, visit.end)}">
+      <span><strong>${esc(beneficiaryName(person(visit.personId)))}</strong><small>${visitIsoLabel(visit.date, { weekday: "short", day: "numeric", month: "short" })} · ${visit.start}–${visit.end}</small></span>
+      <span>${fmt(duration(visit.start, visit.end))}</span>
+    </label>`).join("");
+  setVisitNotice("pendingReviewError", "");
+  updatePendingSelection();
+  $("pendingVisitsDialog").showModal();
+}
+
+function confirmPendingVisits() {
+  const selected = new Set(pendingReviewInputs().filter(input => input.checked).map(input => input.value));
+  const confirmed = visitsToConfirm(monthVisits()).filter(visit => selected.has(visit.id));
+  if (!confirmed.length) return setVisitNotice("pendingReviewError", "Sélectionnez au moins une visite à confirmer.");
+  const visits = { ...db.visits };
+  const ids = new Set(confirmed.map(visit => visit.id));
+  for (const date of new Set(confirmed.map(visit => visit.date))) {
+    visits[date] = visits[date].map(visit => ids.has(visit.id) ? { ...visit, status: "done" } : visit);
+  }
+  try { storePlanning({ ...db, visits }); }
+  catch (error) { return setVisitNotice("pendingReviewError", error.message); }
+  $("pendingVisitsDialog").close();
+  render();
+  $("statsTitle").focus();
+  toast(`${visitCount(confirmed.length)} confirmée${confirmed.length > 1 ? "s" : ""}. Les heures réalisées sont à jour.`);
+}
+
 function bindWorkflows() {
   $("visitForm").onsubmit = saveVisit;
-  ["visitDate", "visitStart", "visitEnd", "visitStatus", "repeatVisit", "repeatUntil"].forEach(id => {
+  ["visitDate", "visitStart", "visitEnd", "repeatVisit", "repeatUntil"].forEach(id => {
     $(id).oninput = () => { setVisitNotice("visitError", ""); refreshVisitDraft(); };
   });
+  $("visitStatus").onchange = () => {
+    automaticVisitStatus = false;
+    setVisitNotice("visitError", "");
+    refreshVisitDraft();
+  };
   $("visitDistance").oninput = () => setVisitNotice("visitError", "");
   $("duplicateVisitBtn").onclick = duplicateVisit;
   $("deleteVisitBtn").onclick = moveVisitToTrash;
@@ -270,6 +334,14 @@ function bindWorkflows() {
   };
   $("prevStatsMonth").onclick = () => moveMonth(-1);
   $("nextStatsMonth").onclick = () => moveMonth(1);
+  $("openPendingVisitsBtn").onclick = openPendingReview;
+  $("pendingVisitsList").onchange = updatePendingSelection;
+  $("selectPendingVisits").onchange = () => {
+    const checked = $("selectPendingVisits").checked;
+    pendingReviewInputs().forEach(input => { input.checked = checked; });
+    updatePendingSelection();
+  };
+  $("confirmPendingVisitsBtn").onclick = confirmPendingVisits;
   $("openReportBtn").onclick = () => {
     $("reportHideNames").checked = false;
     renderMonthlyReport();

@@ -67,6 +67,7 @@ function toast(message,action){
 }
 function monthPrefix(){return `${currentMonth.getFullYear()}-${pad(currentMonth.getMonth()+1)}-`}
 function monthVisits(){return Object.entries(db.visits).filter(([d])=>d.startsWith(monthPrefix())).flatMap(([date,v])=>v.map(x=>({...x,date})))}
+function monthLabel(){return currentMonth.toLocaleDateString("fr-FR",{month:"long",year:"numeric"})}
 function visitTravel(v){return parseTime(v.travel||"00:00")}
 function travelLabel(visit){return fmt(visitTravel(visit))+(visit.distanceKm==null?"":` · ${fmtDistance(visit.distanceKm)}`)}
 function orderedVisits(date){return [...(db.visits[date]||[])].sort((a,b)=>a.start.localeCompare(b.start))}
@@ -105,7 +106,7 @@ function renderPlanning(){
   const days=Array.from({length:7},(_,i)=>addDays(start,i));
   const visits=weekly?days.flatMap(day=>orderedVisits(dateKey(day))):monthVisits();
   const totals=visitTotals(visits);
-  $("periodTitle").textContent=weekly?weekTitle(start,days[6]):currentMonth.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+  $("periodTitle").textContent=weekly?weekTitle(start,days[6]):monthLabel();
   $("periodPlanned").textContent=fmt(totals.planned);
   $("periodWork").textContent=fmt(totals.done);
   $("periodTravel").textContent=fmt(totals.travel);
@@ -218,18 +219,30 @@ function renderPeople(){
 function mondayOf(date){const d=new Date(date),day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);d.setHours(12,0,0,0);return d}
 function renderStats(){
   const mv=monthVisits(),done=mv.filter(visit=>visit.status==="done"),summary=visitTotals(mv);
-  $("statsTitle").textContent=currentMonth.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+  const pending=visitsToConfirm(mv);
+  const unconfirmed=pending.reduce((total,visit)=>total+duration(visit.start,visit.end),0);
+  $("statsTitle").textContent=monthLabel();
   $("statWork").textContent=fmt(summary.done);
-  $("statPlanned").textContent=fmt(summary.planned);
+  $("statPlanned").textContent=fmt(summary.planned-unconfirmed);
   $("statTravel").textContent=fmt(summary.travel);
   $("statDistance").textContent=fmtDistance(totalDistanceKm(summary));
   $("statVisits").textContent=summary.doneCount;
   $("statCancelled").textContent=summary.cancelledCount;
   $("statDays").textContent=new Set(done.map(v=>v.date)).size;
+  $("statsPending").hidden=!pending.length;
+  $("statsPendingSummary").textContent=`${visitCount(pending.length)} · ${fmt(unconfirmed)}`;
   const totals=new Map();done.forEach(v=>totals.set(v.personId,(totals.get(v.personId)||0)+duration(v.start,v.end)));
   $("personStats").innerHTML=[...totals].sort((a,b)=>b[1]-a[1]).map(([id,m])=>`<div class="person-stat"><span>${esc(beneficiaryName(person(id)))}</span><strong>${fmt(m)}</strong></div>`).join("")||'<div class="empty-state">Aucune visite réalisée ce mois-ci.</div>';
   const weeks={};done.forEach(v=>{const k=dateKey(mondayOf(new Date(v.date+"T12:00:00")));weeks[k]??={work:0,travel:0};weeks[k].work+=duration(v.start,v.end);weeks[k].travel+=visitTravel(v)});
-  $("weekStats").innerHTML=Object.entries(weeks).sort().map(([k,w])=>`<div class="week-stat"><span>Semaine du ${new Date(k+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}</span><strong>${fmt(w.work)} · Trajet ${fmt(w.travel)}</strong></div>`).join("")||'<div class="empty-state">Aucune visite réalisée ce mois-ci.</div>';
+  const firstDay=new Date(currentMonth.getFullYear(),currentMonth.getMonth(),1,12);
+  const lastDay=new Date(currentMonth.getFullYear(),currentMonth.getMonth()+1,0,12);
+  const shortDate=date=>date.toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+  $("weekStats").innerHTML=Object.entries(weeks).sort().map(([key,week])=>{
+    const monday=new Date(key+"T12:00:00");
+    const start=new Date(Math.max(monday,firstDay)),end=new Date(Math.min(addDays(monday,6),lastDay));
+    const label=+start===+end?shortDate(start):`${shortDate(start)} – ${shortDate(end)}`;
+    return `<div class="week-stat"><span>${label}</span><strong>${fmt(week.work)} · Trajet ${fmt(week.travel)}</strong></div>`;
+  }).join("")||'<div class="empty-state">Aucune visite réalisée ce mois-ci.</div>';
 }
 function renderRecent(){
   const recent=recentPeople.map(person).filter(Boolean);
@@ -478,7 +491,7 @@ refreshImportPreview();
 const FEEDBACK_ENDPOINT="https://script.google.com/macros/s/AKfycbzE9UqtjOEAfOv7DEW3uQ3hboZbz6fQYC9UxOqEXeJiR5iRFtAcy-7Tk5OiM9iBJtTZXA/exec";
 const FEEDBACK_QUEUE_KEY="aideplanning_feedback_queue_v12";
 const FEEDBACK_HISTORY_KEY="aideplanning_feedback_history_v12";
-const APP_VERSION="15";
+const APP_VERSION="16";
 const feedbackConfigs={
   review:{type:"❤️ Avis",title:"Donner mon avis",emoji:"♥",intro:"Merci d’utiliser AidePlanning. Votre avis aide à améliorer l’application.",rating:true},
   bug:{type:"🐞 Bug",title:"Signaler un bug",emoji:"🐞",intro:"Décrivez précisément le problème rencontré afin qu’il puisse être corrigé.",rating:false},
